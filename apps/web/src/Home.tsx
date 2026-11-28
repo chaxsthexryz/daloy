@@ -1,9 +1,11 @@
 import "./activity.css";
 import "./home.css";
-import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { AnimatedCounter } from "./AnimatedCounter";
 import { api, type RunSummary } from "./api";
 import { APP_LOGO, AppMark } from "./AppMark";
 import { AskRequest } from "./AskRequest";
+import { GitHubActivity } from "./GitHubActivity";
 import { useLanguage } from "./Language";
 import { LIVE_RUN_EVENT } from "./lib/live-runs";
 import { OnboardingPrompt } from "./Onboarding";
@@ -171,7 +173,6 @@ export function HomePage({
   const owner = user.role === "owner";
   const staff = owner || user.role === "operator";
   const canAsk = user.ask === true && staff;
-  const chartGradId = useId();
 
   const [data, setData] = useState<HomePayload | null>(initialData ?? null);
   const [runs7d, setRuns7d] = useState<RunSummary[] | null>(initialData?.recentRuns ?? null);
@@ -180,8 +181,6 @@ export function HomePage({
   const [filteredRuns, setFilteredRuns] = useState<RunSummary[] | null>(null);
   const [askOpen, setAskOpen] = useState(false);
   const [error, setError] = useState("");
-  const [activeDay, setActiveDay] = useState(6);
-  const [tipOpen, setTipOpen] = useState(false);
 
   const load = async () => {
     try {
@@ -276,28 +275,6 @@ export function HomePage({
   const total7dRuns = trend.reduce((sum, d) => sum + d.total, 0);
   const automationsHref = owner ? "#/automations" : "#/activity";
   const problemsHref = owner ? "#/automations" : "#/inbox";
-  const safeActiveDay = Math.min(Math.max(activeDay, 0), trend.length - 1);
-  const activeDayEntry = trend[safeActiveDay] ?? trend[6]!;
-  const activeRate = activeDayEntry.total > 0 ? Math.round((activeDayEntry.ok / activeDayEntry.total) * 100) : 100;
-
-  // Compute SVG area path over a 560x118 coordinate box.
-  const chartW = 560;
-  const chartH = 118;
-  const padX = 16;
-  const padY = 14;
-  const maxVal = Math.max(4, ...trend.map((d) => d.total)) * 1.15;
-  const pts = trend.map((d, i) => ({
-    x: Number((padX + ((chartW - padX * 2) / 6) * i).toFixed(1)),
-    y: Number((padY + (chartH - padY * 2) * (1 - d.total / maxVal)).toFixed(1)),
-  }));
-  let areaLine = `M ${pts[0]!.x} ${pts[0]!.y}`;
-  for (let i = 1; i < pts.length; i++) {
-    const cx = Number(((pts[i - 1]!.x + pts[i]!.x) / 2).toFixed(1));
-    areaLine += ` C ${cx} ${pts[i - 1]!.y}, ${cx} ${pts[i]!.y}, ${pts[i]!.x} ${pts[i]!.y}`;
-  }
-  const areaFill = `${areaLine} L ${pts[6]!.x} ${chartH - padY} L ${pts[0]!.x} ${chartH - padY} Z`;
-  const activePt = pts[safeActiveDay]!;
-  const tipLeft = Math.min(82, Math.max(18, Number(((activePt.x / chartW) * 100).toFixed(1))));
 
   // Compute Health Donut segments (circumference = 2 * pi * 54 = 339.29).
   const C = 339.29;
@@ -360,7 +337,7 @@ export function HomePage({
                       <i className="live-pulse" aria-hidden="true" /> {t("Live automations")}
                     </span>
                     <div className="hm-kpi-val">
-                      <strong className="tnum">{data.running.length}</strong>
+                      <strong className="tnum"><AnimatedCounter value={data.running.length} /></strong>
                       <span className={`pill ${data.running.length > 0 ? "ok" : "neutral"}`}>
                         {t(data.running.length > 0 ? "On" : "Off")}
                       </span>
@@ -379,7 +356,7 @@ export function HomePage({
                   <div className="hm-kpi-meta">
                     <span className="hm-kpi-label">{t("Runs today")}</span>
                     <div className="hm-kpi-val">
-                      <strong className="tnum">{runsTodayCount}</strong>
+                      <strong className="tnum"><AnimatedCounter value={runsTodayCount} /></strong>
                       <span className="pill neutral tnum">{t("{count} in 7d", { count: total7dRuns })}</span>
                     </div>
                   </div>
@@ -396,7 +373,9 @@ export function HomePage({
                   <div className="hm-kpi-meta">
                     <h2 className="hm-kpi-label">{t("Needs you")}</h2>
                     <div className="hm-kpi-val">
-                      <strong className={`tnum ${data.needsYou.total === 0 ? "ok" : "warn"}`}>{data.needsYou.total}</strong>
+                      <strong className={`tnum ${data.needsYou.total === 0 ? "ok" : "warn"}`}>
+                        <AnimatedCounter value={data.needsYou.total} />
+                      </strong>
                       <span className={`pill ${data.needsYou.total > 0 ? "warn" : "ok"}`}>
                         {t(data.needsYou.total > 0 ? "Waiting" : "Clear")}
                       </span>
@@ -415,7 +394,9 @@ export function HomePage({
                   <div className="hm-kpi-meta">
                     <span className="hm-kpi-label">{t("Success, 7 days")}</span>
                     <div className="hm-kpi-val">
-                      <strong className={`tnum ${data.problems.length === 0 ? "ok" : "bad"}`}>{health.pct}%</strong>
+                      <strong className={`tnum ${data.problems.length === 0 ? "ok" : "bad"}`}>
+                        <AnimatedCounter value={health.pct} suffix="%" />
+                      </strong>
                       <span className={`pill ${data.problems.length > 0 ? "bad" : "ok"}`}>
                         {data.problems.length > 0
                           ? t(data.problems.length === 1 ? "{count} Problem" : "{count} Problems", { count: data.problems.length })
@@ -441,91 +422,10 @@ export function HomePage({
                 <div className="hm-card-head">
                   <span className="card-ico"><HomeIcon name="activity" size={14} /></span>
                   <h2 id="home-ran-h">{t("What ran")}</h2>
-                  <span className="hm-trend-tip">
-                    <strong>{activeDayEntry.dayName}</strong>
-                    <span className="tnum act-muted">{t("{count} runs", { count: activeDayEntry.total })}</span>
-                  </span>
                   {owner && <a className="card-link" href="#/automations">{t("All automations")}</a>}
                 </div>
 
-                <div className="hm-chart-box">
-                  <div className="hm-chart-stage" onMouseLeave={() => setTipOpen(false)}>
-                    <svg className="hm-area-svg" viewBox={`0 0 ${chartW} ${chartH}`} preserveAspectRatio="none" role="img" aria-label={t("Last 7 days activity")}>
-                      <defs>
-                        <linearGradient id={chartGradId} x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.20" />
-                          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.01" />
-                        </linearGradient>
-                      </defs>
-                      <line x1={padX} x2={chartW - padX} y1={14} y2={14} className="hm-gridline" />
-                      <line x1={padX} x2={chartW - padX} y1={48} y2={48} className="hm-gridline" />
-                      <line x1={padX} x2={chartW - padX} y1={82} y2={82} className="hm-gridline" />
-                      <path d={areaFill} fill={`url(#${chartGradId})`} />
-                      <path d={areaLine} className="hm-area-line" />
-                      <line x1={activePt.x} x2={activePt.x} y1={activePt.y} y2={chartH - padY} className="hm-focus-stem" />
-                      <circle cx={activePt.x} cy={activePt.y} r="9" className="hm-focus-halo" />
-                      <circle cx={activePt.x} cy={activePt.y} r="4.5" className="hm-focus-dot" />
-                      {pts.map((pt, i) => {
-                        const left = i === 0 ? 0 : (pts[i - 1]!.x + pt.x) / 2;
-                        const right = i === pts.length - 1 ? chartW : (pt.x + pts[i + 1]!.x) / 2;
-                        return (
-                          <rect
-                            key={trend[i]!.key}
-                            className="hm-chart-hit"
-                            x={left.toFixed(1)}
-                            y="0"
-                            width={(right - left).toFixed(1)}
-                            height={chartH}
-                            onMouseEnter={() => {
-                              setActiveDay(i);
-                              setTipOpen(true);
-                            }}
-                          />
-                        );
-                      })}
-                    </svg>
-                    <div className="hm-chart-tip" data-open={tipOpen ? "true" : "false"} style={{ left: `${tipLeft}%` }}>
-                      <div className="hm-chart-tip-head">
-                        <strong>{activeDayEntry.dayName}</strong>
-                        <span className="tnum">{t("{count} runs", { count: activeDayEntry.total })}</span>
-                      </div>
-                      <div className="hm-chart-tip-sub">
-                        <span className="tnum">{t("{ok} ok · {failed} failed", { ok: activeDayEntry.ok, failed: activeDayEntry.failed })}</span>
-                        <span className="tnum hm-tip-rate">{activeRate}%</span>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="hm-day-row">
-                    {trend.map((d, i) => (
-                      <button
-                        key={d.key}
-                        type="button"
-                        className="hm-day-btn"
-                        aria-label={d.dayName}
-                        aria-pressed={i === safeActiveDay}
-                        onClick={() => setActiveDay(i)}
-                      >
-                        {d.shortLabel}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {data.running.length === 0 ? (
-                  <p className="hm-running-empty act-muted">
-                    {t("No automations are turned on yet.")}{" "}
-                    {owner && <a href="#/new">{t("Turn one on")}</a>}
-                  </p>
-                ) : (
-                  <div className="hm-running-strip" aria-label={t("Running automations")}>
-                    {data.running.map((w) => (
-                      <a key={w.id} className="hm-running-chip" href={`#/w/${w.id}`}>
-                        <strong>{w.name}</strong>
-                        <span className="tnum">{w.runsToday}</span>
-                      </a>
-                    ))}
-                  </div>
-                )}
+                <GitHubActivity runs={runs7d ?? data?.recentRuns ?? []} running={data.running} owner={owner} />
               </section>
 
               <section className="act-card hm-card motion-stagger-row" style={{ "--i": 5 } as CSSProperties} aria-labelledby="home-problems-h">

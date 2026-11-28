@@ -7,6 +7,7 @@ async function signUp(page: Page, prefix: string) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("e2e test password 1");
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   return email;
 }
@@ -209,19 +210,17 @@ test("overlays, landmarks and editor 50% Fit zoom keep content visible and unobs
   await expect(page.locator("main.a7-editor")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Booking deposit flow", level: 1 })).toBeVisible();
 
-  // Trigger a global toast and verify it does not overlap breadcrumb or title.
+  // Trigger a global toast and verify it floats at the upper-screen center.
   await page.evaluate(() => {
     window.dispatchEvent(new CustomEvent("kymavo:toast", { detail: { message: "Created draft from template.", tone: "success" } }));
   });
   const toast = page.locator(".rare-toast").filter({ hasText: "Created draft from template." });
   await expect(toast).toBeVisible();
-  const [toastBox, headBox] = [(await toast.boundingBox())!, (await page.locator(".a7-head-main").boundingBox())!];
-  const overlapsHeader =
-    toastBox.x < headBox.x + headBox.width &&
-    headBox.x < toastBox.x + toastBox.width &&
-    toastBox.y < headBox.y + headBox.height &&
-    headBox.y < toastBox.y + toastBox.height;
-  expect(overlapsHeader).toBe(false);
+  const toastBox = (await toast.boundingBox())!;
+  expect(toastBox.y).toBeGreaterThanOrEqual(8);
+  expect(toastBox.y).toBeLessThan(80);
+  const toastCenter = toastBox.x + toastBox.width / 2;
+  expect(Math.abs(toastCenter - 640)).toBeLessThan(40);
 
   // Switch from default List view to Diagram, click Fit, and verify Trigger node stays visible without kicker clipping.
   await page.getByRole("button", { name: "Diagram", exact: true }).click();

@@ -1,14 +1,16 @@
 import "./creation.css";
 import { templatesForLanguage } from "@daloy/engine";
 import { useLanguage } from "./Language";
-import { useEffect, useReducer, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { api, type Workflow } from "./api";
+import { AiPromptBox } from "./AiPromptBox";
 import { saveDraft } from "./AiDraft";
 import "./ai-workspace.css";
 import { approvalWanted, chatStep, connectedApps, wire, type ChatReply, type ChatState } from "./lib/ai-chat";
 import { closestTemplate, draftPlan, warningForLanguage, withLabels, withPeople } from "./lib/ai-build";
 import { createAiLogId, deleteAiLog, loadAiLogs, upsertAiLog, type AiConversationLog, type AiLogStatus } from "./lib/ai-logs";
 import { startOfficeSetup, startPurchaseSetup } from "./OfficeRequests";
+import { StreamingResponse } from "./StreamingResponse";
 import { pushToast } from "./Toast";
 
 const slugify = (s: string) =>
@@ -117,8 +119,12 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
   const [logs, setLogs] = useState<AiConversationLog[]>(() => loadAiLogs(email));
   const [logsOpen, setLogsOpen] = useState(false);
   const [closingLogs, setClosingLogs] = useState(false);
+  const [freshTurnIndex, setFreshTurnIndex] = useState<number | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const composerWrapRef = useRef<HTMLDivElement>(null);
+  const prevComposerTopRef = useRef<number | null>(null);
+  const wasEmptyRef = useRef(true);
   const busy = phase === "thinking" || phase === "turning-on";
   const reviewing = draft !== null && (phase === "summary" || phase === "turning-on");
   const empty = turns.length === 0;
@@ -181,8 +187,30 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
     }
   }
 
+  useLayoutEffect(() => {
+    const wasEmpty = wasEmptyRef.current;
+    wasEmptyRef.current = empty;
+    const prevTop = prevComposerTopRef.current;
+    if (!wasEmpty || empty || prevTop === null) return;
+    prevComposerTopRef.current = null;
+    const el = composerWrapRef.current;
+    if (!el || typeof el.animate !== "function") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const nextTop = el.getBoundingClientRect().top;
+    const dy = prevTop - nextTop;
+    if (Math.abs(dy) > 4) {
+      el.animate(
+        [{ transform: `translateY(${dy}px)` }, { transform: "translateY(0)" }],
+        { duration: 380, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" },
+      );
+    }
+  }, [empty]);
+
   async function talk(text: string) {
     if (busy) return;
+    if (empty) prevComposerTopRef.current = composerWrapRef.current?.getBoundingClientRect().top ?? null;
+    const nextAssistantIndex = turns.length + 1;
+    setFreshTurnIndex(null);
     dispatch({ type: "send", text });
     setInput("");
     setView("describe");
@@ -195,24 +223,12 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
         apps: connectedApps(connected),
       });
       if (reply.kind === "draft") setView("review");
+      else setFreshTurnIndex(nextAssistantIndex);
       dispatch({ type: "reply", reply: reply.kind === "draft" ? { ...reply, definition: withPeople(reply.definition, { owner: email }) } : reply });
     } catch (err) {
       dispatch({ type: "failed", message: (err as Error).message });
     } finally {
       window.dispatchEvent(new Event("daloy:usage"));
-    }
-  }
-
-  function send(e: FormEvent) {
-    e.preventDefault();
-    const text = input.trim();
-    if (text) void talk(text);
-  }
-
-  function onKey(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      send(e);
     }
   }
 
@@ -239,6 +255,7 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
 
   function startOver() {
     setView("describe");
+    setFreshTurnIndex(null);
     setLogId(createAiLogId());
     dispatch({ type: "reset" });
     setInput("");
@@ -249,6 +266,7 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
   }
 
   function openLog(entry: AiConversationLog) {
+    setFreshTurnIndex(null);
     setLogId(entry.id);
     dispatch({ type: "restore", turns: entry.turns, draft: entry.draft, status: entry.status, error: entry.error });
     setInput("");
@@ -262,16 +280,12 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
     const remaining = deleteAiLog(email, id);
     setLogs(remaining);
     if (id === logId) {
+      setFreshTurnIndex(null);
       setLogId(createAiLogId());
       dispatch({ type: "reset" });
       setView("describe");
     }
     pushToast({ message: t("Conversation removed."), tone: "info" });
-  }
-
-  function starter(text: string) {
-    setInput(text);
-    box.current?.focus();
   }
 
   async function useSuggestedTemplate(slug: string, fallbackName: string) {
@@ -317,48 +331,55 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
   const latestHasChoices = lastTurn?.role === "assistant" && (lastTurn.choices?.length ?? 0) > 0;
 
   const composer = (
-    <form className="composer" onSubmit={send}>
-      <label htmlFor="chat-text" className={empty && phase !== "error" ? "visually-hidden" : "composer-label"}>
-        {draft ? t("What should change?") : t("What should happen?")}
-      </label>
-      <textarea
-        id="chat-text"
-        ref={box}
-        rows={empty ? 3 : 2}
-        maxLength={2000}
+    <div ref={composerWrapRef} className="ai-composer-wrap">
+      <AiPromptBox
         value={input}
-        onChange={(e) => setInput(e.target.value)}
-        onKeyDown={onKey}
-        placeholder={draft ? t("What should change?") : t("When someone fills my form, email them a thank-you.")}
+        onChange={setInput}
+        onSubmit={() => {
+          const text = input.trim();
+          if (text) void talk(text);
+        }}
+        busy={busy}
+        hasDraft={Boolean(draft)}
+        empty={empty && phase !== "error"}
+        starters={STARTERS}
+        placeholders={
+          draft
+            ? [t("What should change?")]
+            : [
+                t("When someone fills my form, email them a thank-you."),
+                t("When a customer orders, email me the order and remind me the next day."),
+                t("Every Monday at 9, email my client a summary of last week's requests."),
+              ]
+        }
+        inputRef={box}
+        extraActions={
+          <>
+            {phase === "asking" && !draft && !latestHasChoices && (
+              <button type="button" className="ai-chip-btn" disabled={busy} onClick={() => void talk(t("Build it now with what you have."))}>
+                {t("Build it now")}
+              </button>
+            )}
+            {hasConversationPlan && (
+              <button type="button" className="ai-chip-btn quiet" disabled={busy} onClick={startOver}>
+                {t("Start over")}
+              </button>
+            )}
+          </>
+        }
       />
-      <div className="ai-composer-foot">
-        <div className="ai-composer-left">
-          {phase === "asking" && !draft && !latestHasChoices && (
-            <button type="button" className="ai-chip-btn" disabled={busy} onClick={() => void talk(t("Build it now with what you have."))}>
-              {t("Build it now")}
-            </button>
-          )}
-          {hasConversationPlan && (
-            <button type="button" className="ai-chip-btn quiet" disabled={busy} onClick={startOver}>
-              {t("Start over")}
-            </button>
-          )}
-        </div>
-        <button className="primary ai-send-btn" disabled={busy || !input.trim()}>
-          {busy ? t("Working...") : t("Send")}
-        </button>
-      </div>
       <p className="muted hint">{t("Only your words, and which apps are connected, go to the AI. Each message uses one AI action. Nothing goes live until you press Turn it on.")}</p>
-    </form>
+    </div>
   );
 
   const Wrap = embedded ? "div" : "main";
   const topbar = (
-    <header className="ai-topbar">
-      <div className="ai-topbar-left">
-        {embedded ? <h2 className="ai-sr-title">{t("Build with AI")}</h2> : <h1 className="ai-sr-title">{t("Build with AI")}</h1>}
+    <header className="ops-head">
+      <div className="ops-title">
+        <h1>{t("Build with AI")}</h1>
+        <p className="ops-lede">{t("Describe an automation in plain words and turn it into editable steps.")}</p>
       </div>
-      <div className="ai-topbar-right">
+      <div className="ops-actions">
         {reviewing && (
           <div className="ai-view-switch" role="tablist" aria-label={t("Build with AI")}>
             <button type="button" role="tab" aria-selected={!showReview} onClick={describe}>{t("Describe")}</button>
@@ -367,7 +388,7 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
         )}
         <button
           type="button"
-          className={`logs-toggle${logsOpen && !closingLogs ? " is-active" : ""}`}
+          className={`ops-button logs-toggle${logsOpen && !closingLogs ? " is-active" : ""}`}
           aria-expanded={logsOpen}
           aria-controls="ai-logs-drawer"
           onClick={() => (logsOpen ? closeLogs() : setLogsOpen(true))}
@@ -379,6 +400,8 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
           <span>{t("Conversation logs")}</span>
           {logs.length > 0 && <span className="logs-count">{logs.length}</span>}
         </button>
+        <a className="ops-button" href="#/new">{t("Templates")}</a>
+        <a className="ops-button" href="#/automations">{t("All automations")}</a>
       </div>
     </header>
   );
@@ -466,24 +489,17 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
         <section className="ai-stage" aria-label={t("Turn your ideas into automations")}>
           <div className="ai-hero-head">
             <span className="ai-bot-badge" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 120 120">
-                <path fill="currentColor" d="M22 18H60V56H60C39 56 22 39 22 18Z" />
-                <path fill="currentColor" d="M60 56C81 56 98 73 98 94V102H60V56Z" />
-                <path fill="currentColor" d="M60 18C81 18 98 35 98 56H60V18Z" opacity="0.28" />
+              <svg width="36" height="36" viewBox="0 0 100 100">
+                <rect width="100" height="100" fill="#FFFFFF" />
+                <g transform="translate(8 8) scale(0.84)">
+                  <rect x="3.25" y="3.25" width="93.5" height="93.5" fill="#FFFFFF" stroke="#2B50BF" strokeWidth="6.5" />
+                  <path d="M 13.5 14.5 H 31.98 V 49.28 L 68.07 19.67 L 63.3 14.5 H 85.82 V 38.08 L 80.79 33.18 L 42.56 64.54 A 17.55 17.55 0 0 0 68.12 48.93 H 86.5 A 35.93 35.93 0 0 1 31.98 79.68 V 85.5 H 13.5 Z" fill="#2B50BF" />
+                </g>
               </svg>
             </span>
             <h2 className="ai-hero-title">{t("Turn your ideas into automations")}</h2>
           </div>
           {composer}
-          {/* A few example chips under the box, as in the Console Blocks mock (decision 0164); Templates has the full list. */}
-          <ul className="ai-chips" aria-label={t("Examples")}>
-            {STARTERS.map((item) => (
-              <li key={item.role}>
-                <button type="button" className="ai-chip" title={t(item.text)} onClick={() => starter(t(item.text))}>{t(item.role)}</button>
-              </li>
-            ))}
-            <li><a className="ai-chip" href="#/new">{t("More")}</a></li>
-          </ul>
         </section>
       ) : (
         <div className="builder-split">
@@ -497,15 +513,21 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
                       {turn.role === "assistant" ? (
                         <div className="ai-turn-row">
                           <span className="ai-bot-badge sm" aria-hidden="true">
-                            <svg width="15" height="15" viewBox="0 0 120 120">
-                              <path fill="currentColor" d="M22 18H60V56H60C39 56 22 39 22 18Z" />
-                              <path fill="currentColor" d="M60 56C81 56 98 73 98 94V102H60V56Z" />
-                              <path fill="currentColor" d="M60 18C81 18 98 35 98 56H60V18Z" opacity="0.28" />
+                            <svg width="26" height="26" viewBox="0 0 100 100">
+                              <rect width="100" height="100" fill="#FFFFFF" />
+                              <g transform="translate(8 8) scale(0.84)">
+                                <rect x="3.25" y="3.25" width="93.5" height="93.5" fill="#FFFFFF" stroke="#2B50BF" strokeWidth="6.5" />
+                                <path d="M 13.5 14.5 H 31.98 V 49.28 L 68.07 19.67 L 63.3 14.5 H 85.82 V 38.08 L 80.79 33.18 L 42.56 64.54 A 17.55 17.55 0 0 0 68.12 48.93 H 86.5 A 35.93 35.93 0 0 1 31.98 79.68 V 85.5 H 13.5 Z" fill="#2B50BF" />
+                              </g>
                             </svg>
                           </span>
                           <div className="ai-bot-body">
                             <div className="assistant-id">{t("AI assistant")}</div>
-                            <p>{turn.text}</p>
+                            <StreamingResponse
+                              text={turn.text}
+                              animateOnMount={i === freshTurnIndex}
+                              actions={i === turns.length - 1 && !busy}
+                            />
                             {turn.choices && turn.choices.length > 0 && (
                               <div className="ai-question-card">
                                 <div className="ai-question-head">

@@ -1,16 +1,18 @@
 import "./motion.css";
 import "./auth.css";
 import type { ReactNode } from "react";
+import { WireTorusCanvas } from "./WireTorusCanvas";
 
 const HEADLINE = "Automate the routine work of your office.";
-const POINTS = ["Requests, approvals and replies follow the steps you set.", "Works with the email, chat and sheets your team already uses.", "Every run is logged, so you can see what happened and why."];
 
-/** The kymavo mark from the rail sprite, with the name beside it. */
-export function Brand({ dark = true }: { dark?: boolean }) {
+/** The official kymavo mark with kymavo Cloud wordmark. */
+export function Brand({ dark = false }: { dark?: boolean }) {
   return (
     <span className={`au-brand${dark ? "" : " light"}`}>
-      <svg className="au-mark" role="img" aria-label="kymavo"><use href="/navigation.svg#mark" /></svg>
-      <span aria-hidden="true">kymavo</span>
+      <svg className="au-mark" role="img" aria-label="kymavo Cloud">
+        <use href="/navigation.svg#mark" />
+      </svg>
+      <span aria-hidden="true">kymavo Cloud</span>
     </span>
   );
 }
@@ -33,30 +35,37 @@ export function AuthNote({ kind, children, id }: { kind: "ok" | "info" | "error"
 }
 
 /**
- * The split page of the signed-out console (Doop rows E1 to E5): a dark panel with the pitch and a white form side.
- * Below 800px the panel becomes a header above the form.
+ * 50/50 Split signed-out console page:
+ * Left 50%: Clean sign-in / account form with Google OAuth.
+ * Right 50%: Pure black canvas featuring an animated 3D blue wireframe torus and center-left headline.
  */
-export function AuthLayout({ title, points = false, notice, children }: { title: string; points?: boolean; notice?: ReactNode; children: ReactNode }) {
+export function AuthLayout({ title, notice, children }: { title: string; points?: boolean; notice?: ReactNode; children: ReactNode }) {
   return (
     <div className="au">
-      <aside className="au-side">
-        <Brand />
-        <div className="au-pitch">
-          <p className="au-headline">{HEADLINE}</p>
-          {points && (
-            <ul>
-              {POINTS.map((p) => <li key={p}>{p}</li>)}
-            </ul>
-          )}
-        </div>
-      </aside>
       <main className="au-main">
-        <div className="au-form motion-page">
-          {notice}
-          <h1 className="au-title">{title}</h1>
-          {children}
+        <header className="au-topbar">
+          <Brand dark={false} />
+        </header>
+        <div className="au-center">
+          <div className="au-form motion-page">
+            {notice}
+            <h1 className="au-title">{title}</h1>
+            {children}
+          </div>
         </div>
       </main>
+
+      <div className="au-side-wrap">
+        <aside className="au-side" aria-label="kymavo Cloud overview">
+          <WireTorusCanvas />
+          <div className="au-side-scrim" aria-hidden="true" />
+          <div className="au-side-inner">
+            <div className="au-side-card">
+              <p className="au-headline">{HEADLINE}</p>
+            </div>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

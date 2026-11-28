@@ -1,7 +1,5 @@
 /*
- * Signed-out pages and My requests (Doop rows E1 to E6). Sizes follow the approved frames G1dk1dFL1u, D3VaFGGyyk,
- * SJmJ8JyTVb, lo-SW81rNR, YjGdnlhsRr, GgoY9QuYpL, fI0vKLwxWJ and the phone frames 2eXiWhUFMx and YXHsR0XKXq.
- * These pages are light only, as the sign-in page was before: a person has no saved theme before signing in.
+ * Signed-out pages and My requests (40/60 split with Anim 13 Kinetic Grid right showcase).
  */
 .au, .mr {
   color-scheme: light;
@@ -21,20 +19,56 @@
 .au :focus-visible, .mr :focus-visible { outline: 2px solid var(--a-accent); outline-offset: 2px; }
 .au :where(h1, p, ul), .mr :where(h1, p) { margin: 0; }
 
-/* Split page. */
-.au { display: grid; grid-template-columns: 560px minmax(0, 1fr); min-height: 100vh; min-height: 100dvh; background: #ffffff; }
-.au-side { display: flex; flex-direction: column; padding: 48px 56px; background: #0e1424; color: #ffffff; }
-.au-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 20px; line-height: 30px; font-weight: 700; letter-spacing: -0.02em; }
-.au-brand.light { color: var(--a-ink); font-size: 16px; }
-.au-mark { width: 30px; height: 30px; flex: none; color: #8fb0ff; }
-.au-pitch { flex: 1; display: flex; flex-direction: column; justify-content: center; max-width: 400px; padding-bottom: 64px; }
-.au-headline { font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.025em; }
-.au-pitch ul { margin-top: 24px; padding: 0; list-style: none; display: grid; gap: 14px; color: #c4ccde; }
-.au-pitch li { position: relative; padding-left: 18px; }
-.au-pitch li::before { content: ""; position: absolute; left: 0; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: #8fb0ff; }
+/* 50/50 Split matching Onboarding: Left form column / Right rounded Kinetic Grid stage */
+.au {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #ffffff;
+}
+.au-main {
+  display: flex;
+  flex-direction: column;
+  padding: 24px 36px 32px;
+  background: #ffffff;
+  min-width: 0;
+}
+.au-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.au-center {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: min(440px, 100%);
+  margin: 0 auto;
+  padding: 24px 0 8px;
+}
+.au-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--a-ink);
+}
+.au-brand.light { color: var(--a-ink); font-size: 17px; }
+.au-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--a-line);
+  flex: none;
+}
 
-.au-main { display: grid; place-items: center; padding: 40px 32px; }
-.au-form { width: min(400px, 100%); }
+.au-form { width: 100%; }
 .au-title { margin: 0 0 16px; font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.025em; }
 .au-form > .au-note + .au-title { margin-top: 16px; }
 .au-lead { margin-bottom: 16px; color: var(--a-muted); }
@@ -52,9 +86,105 @@ button.au-link, button.au-link:hover:not(:disabled) { min-height: 0; padding: 0;
 .au-button { box-sizing: border-box; width: 100%; height: 44px; margin-top: 16px; border: 0; border-radius: 8px; background: #0f131a; color: #ffffff; font: inherit; font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease); }
 .au-button:hover:not(:disabled) { background: #202736; color: #ffffff; }
 .au-button:disabled { border: 0; background: #646d7d; color: #ffffff; opacity: 0.7; cursor: not-allowed; }
+.au-google-btn {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid var(--a-field);
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--a-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.au-google-btn:hover:not(:disabled) { background: #f8f9fc; border-color: #9ca3af; }
+.au-google-btn:disabled { opacity: 0.65; cursor: not-allowed; }
+.au-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--a-muted);
+  font-size: var(--text-xs, 13px);
+}
+.au-divider::before,
+.au-divider::after {
+  content: "";
+  flex: 1 1 0;
+  height: 1px;
+  background: var(--a-line);
+}
 .au-aside { margin-top: 16px; color: var(--a-muted); font-size: 13px; line-height: 18px; }
 .au-aside button.au-link { margin-left: 4px; }
 .au-forgot { margin: 6px 0 0; text-align: right; }
+
+/* Right 50% Rounded Black Stage featuring 3D Wireframe Torus + Center-Left Headline */
+.au-side-wrap {
+  padding: 18px;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  background: #ffffff;
+  min-width: 0;
+}
+.au-side {
+  flex: 1 1 auto;
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 48px;
+  background: #000000;
+}
+.wt-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.au-side-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.42) 48%, rgba(0, 0, 0, 0) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+.au-side-inner {
+  position: relative;
+  z-index: 2;
+  width: min(440px, 100%);
+  text-align: left;
+}
+.au-side-card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.au-headline {
+  font-size: clamp(28px, 2.6vw, 38px);
+  line-height: 1.18;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.75);
+}
 
 .au-note { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 18px; }
 .au-note.info, .au-note.ok { padding: 10px 14px; border-radius: 8px; }
@@ -63,14 +193,20 @@ button.au-link, button.au-link:hover:not(:disabled) { min-height: 0; padding: 0;
 .au-note.error { margin-top: 8px; color: var(--a-red); gap: 8px; }
 .au-icon { width: 16px; height: 16px; flex: none; margin-top: 1px; }
 
-@media (max-width: 800px) {
-  .au { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .au-side { padding: 20px; }
-  .au-pitch { padding: 14px 0 0; max-width: none; }
-  .au-pitch ul { display: none; }
-  .au-headline { font-size: 24px; line-height: 28px; }
-  .au-main { place-items: start center; padding: 24px 20px; }
-  .au-title { font-size: 24px; line-height: 30px; }
+@media (max-width: 960px) {
+  .au {
+    grid-template-columns: 1fr;
+  }
+  .au-main {
+    padding: 20px 18px 28px;
+  }
+  .au-side-wrap {
+    display: none;
+  }
+  .au-title {
+    font-size: 24px;
+    line-height: 30px;
+  }
 }
 
 /* My requests (E6): Console Blocks top bar over bordered block card. */

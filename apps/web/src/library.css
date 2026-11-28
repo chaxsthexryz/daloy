@@ -1,7 +1,8 @@
 /*
  * Library (#/new): Console Blocks surface header strip, --bg canvas, and 12px bordered blocks.
  */
-.lib > .ops-head { padding: 16px 24px; background: var(--surface, #ffffff); border-bottom: 1px solid var(--border-soft, #e6e8ee); }
+.lib > .ops-head,
+.lib .creation-chat > .ops-head { padding: 18px 24px; background: var(--o-bg, var(--surface, #ffffff)); border-bottom: 1px solid var(--o-line, var(--border-soft, #e6e8ee)); }
 .lib-main { display: flex; flex-direction: column; gap: 16px; padding: 18px 24px 44px; min-width: 0; }
 .lib-controls-box {
   display: flex;
@@ -196,7 +197,10 @@
   .lib-preview-body { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 799.98px) {
-  .lib > .ops-head { padding: 14px 16px; }
+  .lib > .ops-head,
+  .lib .creation-chat > .ops-head { padding: 14px 16px; flex-wrap: wrap; }
+  .lib > .ops-head .ops-actions,
+  .lib .creation-chat > .ops-head .ops-actions { display: flex; flex-wrap: wrap; width: 100%; }
   .lib-main { padding: 14px 16px 32px; gap: 14px; }
   .lib-controls-box { padding: 14px; }
   .lib-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }

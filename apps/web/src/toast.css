@@ -1,86 +1,85 @@
 .rare-toast-stack {
   position: fixed;
-  top: auto;
-  bottom: 20px;
-  left: auto;
-  right: 20px;
-  transform: none;
-  align-items: flex-end;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
   z-index: 80;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: min(440px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 32px));
   pointer-events: none;
 }
 
 .rare-toast {
   position: relative;
   pointer-events: auto;
-  display: inline-flex;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 13px 13px;
+  gap: 12px;
+  padding: 10px 12px 12px;
   border: 1px solid var(--border);
-  border-left: 4px solid var(--accent);
-  border-radius: 10px;
+  border-radius: 20px;
   background: var(--surface);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: var(--text-xs);
+  font-size: var(--text-xs, 13px);
   line-height: 1.4;
   font-weight: 500;
   box-shadow: var(--shadow-overlay);
   overflow: hidden;
-  animation: rareToastIn 240ms var(--ease-spring) both;
+  animation: rareToastIn 260ms var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
 }
 
-.rare-toast-dot {
+.rare-toast-tile {
   flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
   background: var(--accent);
 }
 
-.rare-toast[data-tone="success"] {
-  border-left-color: var(--ok);
+.rare-toast-tile[data-tone="success"] {
+  background: #16a34a;
 }
 
-.rare-toast[data-tone="success"] .rare-toast-dot {
-  background: var(--ok);
+.rare-toast-tile[data-tone="warn"] {
+  background: #eab308;
+  color: #0f131a;
 }
 
-.rare-toast[data-tone="warn"] {
-  border-left-color: var(--warn-dot);
+.rare-toast-tile[data-tone="error"] {
+  background: #dc2626;
 }
 
-.rare-toast[data-tone="warn"] .rare-toast-dot {
-  background: var(--warn-dot);
-}
-
-.rare-toast[data-tone="error"] {
-  border-left-color: var(--bad);
-}
-
-.rare-toast[data-tone="error"] .rare-toast-dot {
-  background: var(--bad);
+.rare-toast-glyph {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 0;
+  animation: rareToastGlyphDraw 320ms 120ms var(--ease, ease-out) backwards;
 }
 
 .rare-toast-msg {
   flex: 1 1 auto;
   min-width: 0;
+  font-weight: 600;
+  font-size: 13.5px;
 }
 
 .rare-toast .ops-toast-undo {
-  min-height: 26px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--surface);
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 11px;
+  background: var(--sunken);
   color: var(--text);
   font-family: inherit;
-  font-size: var(--text-xs);
+  font-size: var(--text-xs, 13px);
   font-weight: 600;
   line-height: 1;
   box-shadow: none;
@@ -96,14 +95,16 @@
 
 .rare-toast .ops-toast-undo:hover:not(:disabled) {
   background: var(--bg);
+  border-color: var(--border);
 }
 
 .rare-toast .ops-toast-close {
-  min-height: 24px;
-  min-width: 24px;
+  flex: none;
+  min-height: 26px;
+  min-width: 26px;
   padding: 0 4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: transparent;
   color: var(--muted);
   font-size: 16px;
@@ -123,33 +124,41 @@
   left: 0;
   right: 0;
   bottom: 0;
-  height: 3px;
+  height: 2.5px;
   background: var(--accent);
   transform-origin: left center;
   animation: rareToastBar 5s linear forwards;
 }
 
 .rare-toast[data-tone="success"] .rare-toast-bar {
-  background: var(--ok);
+  background: #16a34a;
 }
 
 .rare-toast[data-tone="warn"] .rare-toast-bar {
-  background: var(--warn-dot);
+  background: #eab308;
 }
 
 .rare-toast[data-tone="error"] .rare-toast-bar {
-  background: var(--bad);
+  background: #dc2626;
 }
 
 @keyframes rareToastIn {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.98);
+    transform: translateY(-10px) scale(0.97);
   }
-
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes rareToastGlyphDraw {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 
@@ -157,42 +166,22 @@
   from {
     transform: scaleX(1);
   }
-
   to {
     transform: scaleX(0);
   }
 }
 
-:root[data-theme="dark"] .rare-toast {
-  background: var(--surface);
-  color: var(--text);
-  border-color: var(--border);
-  box-shadow: var(--shadow-overlay);
-}
-
 @media (max-width: 799.98px) {
   .rare-toast-stack {
-    top: auto;
-    bottom: calc(var(--target, 44px) + 20px + env(safe-area-inset-bottom));
-    left: 16px;
-    right: 16px;
-    transform: none;
-    max-width: none;
-    align-items: stretch;
+    top: 12px;
+    width: calc(100vw - 24px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rare-toast {
-    animation: none;
-  }
-
+  .rare-toast,
+  .rare-toast-glyph,
   .rare-toast-bar {
     animation: none;
-  }
-
-  .rare-toast .ops-toast-undo,
-  .rare-toast .ops-toast-close {
-    transition: none;
   }
 }

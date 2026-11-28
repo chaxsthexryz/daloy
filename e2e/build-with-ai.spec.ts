@@ -8,6 +8,7 @@ async function signUp(page: Page) {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("e2e test password 1");
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   return email;
 }
@@ -178,7 +179,7 @@ test("Enter sends, Shift+Enter is a newline", async ({ page }) => {
   expect(chats).toHaveLength(1);
 });
 
-test("a starter chip fills the box and sends nothing", async ({ page }) => {
+test("a starter suggestion inside the Library menu fills the box and sends nothing", async ({ page }) => {
   await signUp(page);
   const chats: string[] = [];
   page.on("request", (r) => {
@@ -186,8 +187,12 @@ test("a starter chip fills the box and sends nothing", async ({ page }) => {
   });
   await page.goto("/#/ai");
   await expect(page.getByText("Nothing goes live until you press Turn it on.")).toBeVisible();
-  for (const role of ["Freelancer", "Small shop", "Salon", "Virtual assistant"]) await expect(page.getByRole("button", { name: new RegExp(`^${role}`) })).toBeVisible();
-  await page.getByRole("button", { name: /^Freelancer/ }).click();
+  await page.getByRole("button", { name: "Library", exact: true }).click();
+  const libList = page.locator(".rare-prompt-lib-list");
+  for (const role of ["Freelancer", "Small shop", "Salon", "Virtual assistant"]) {
+    await expect(libList.getByRole("button", { name: new RegExp(`^${role}\\b`) })).toBeVisible();
+  }
+  await libList.getByRole("button", { name: /^Freelancer\b/ }).click();
   await expect(page.getByLabel("What should happen?")).not.toHaveValue("");
   await expect(page.getByRole("log", { name: "Conversation" })).toHaveCount(0);
   expect(chats).toHaveLength(0);

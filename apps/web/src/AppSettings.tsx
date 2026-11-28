@@ -11,13 +11,9 @@ import { personName } from "./lib/person";
 import type { Role, User } from "./Team";
 import { NotificationsCard } from "./NotificationSettings";
 import { AccountCards } from "./Account";
+import { ThemeSelector } from "./ThemeSelector";
 import { UsageNotice } from "./UsageNotice";
 
-const THEMES: [Theme, string][] = [
-  ["system", "System"],
-  ["light", "Light"],
-  ["dark", "Dark"],
-];
 const ROLES: Record<Role, string> = { owner: "Owner", operator: "Operator", approver: "Approver", requester: "Requester" };
 
 const ofLimit = (m: Meter, t: (s: string, values?: Record<string, string | number>) => string) => m.limit === null ? t("{used}, no limit", { used: m.used }) : t("{used} of {limit}", { used: m.used, limit: m.limit });
@@ -116,16 +112,7 @@ export function SettingsPage({ user, onName }: { user: User; onName: (displayNam
           <AccountCards user={user} onName={onName} />
           <Card title={owner ? t("Appearance & Language") : t("Appearance")} id="appearance-card" icon={SETTINGS_ICONS.sliders}>
             <div className="wk-body wk-seg-rows">
-              <fieldset className="wk-seg-row">
-                <legend>{t("Theme")}</legend>
-                <span className="wk-seg">
-                  {THEMES.map(([value, label]) => (
-                    <label key={value}>
-                      <input type="radio" name="theme" value={value} checked={theme === value} onChange={() => pick(value)} /> {t(label)}
-                    </label>
-                  ))}
-                </span>
-              </fieldset>
+              <ThemeSelector value={theme} onChange={pick} />
               {owner && (
                 <fieldset className="wk-seg-row" disabled={savingLanguage}>
                   <legend>{t("Workspace language")}</legend>

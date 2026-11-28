@@ -2,7 +2,6 @@ import "./workspace-admin.css";
 import "./workspace.css";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
-import { Breadcrumb } from "./Breadcrumb";
 import { useLanguage } from "./Language";
 import { sentOn } from "./lib/my-requests";
 
@@ -97,7 +96,7 @@ export function FeedbackPage({ backToRequests }: { backToRequests?: boolean }) {
     <main className="page wk wk-account">
       <header className="wk-head">
         <div>
-          <Breadcrumb items={backToRequests ? [{ label: t("My requests"), href: "#/" }, { label: t("Support") }] : [{ label: t("Home"), href: "#/" }, { label: t("Support") }]} />
+          {backToRequests && <a className="wk-back" href="#/">{t("Back to My requests")}</a>}
           <div className="wk-title-row"><h1>{t("Support")}</h1></div>
           <p className="wk-sub">{t("Quick answers, direct feedback, and console updates.")}</p>
         </div>

@@ -88,15 +88,20 @@ function Console({ hash }: { hash: string }) {
       initialMode={hash === "#/signup" ? "register" : "login"}
       approval={!!answer}
       onDone={(u, ctx) => {
-        if (ctx?.registered && hash === "#/signup" && u.role === "owner") location.hash = "#/onboarding";
+        if (ctx?.registered && u.role === "owner") {
+          location.hash = "#/onboarding";
+        }
         setUser(u);
       }}
     />
   );
+  const [rawPath] = hash.split("?");
   // Approvers and requesters have no console beyond their own requests; the API refuses the rest anyway.
   return (
     <LanguageContext.Provider value={{ language, setLanguage }}>
-      {user.role === "approver" || user.role === "requester" ? (hash === "#/account" ? <AccountPage backToRequests user={user} onName={setName} /> : hash === "#/feedback" ? <FeedbackPage backToRequests /> : <MyRequestsPage user={user} onSignOut={signOut} />) : (
+      {user.role === "approver" || user.role === "requester" ? (hash === "#/account" ? <AccountPage backToRequests user={user} onName={setName} /> : hash === "#/feedback" ? <FeedbackPage backToRequests /> : <MyRequestsPage user={user} onSignOut={signOut} />) : rawPath === "#/onboarding" && user.role === "owner" ? (
+        <OnboardingPage user={user} />
+      ) : (
         <Shell user={user} hash={hash} onSignOut={signOut}>
           <Route hash={hash} user={user} onName={setName} />
         </Shell>
@@ -139,7 +144,7 @@ function Route({ hash, user, onName }: { hash: string; user: User; onName: (disp
   if (path === "#/advanced" && user.role === "owner" && user.admin === true) return <AdvancedPage />;
   if (path === "#/new" && user.role === "owner") return <NewAutomationPage email={user.email} initialMode="templates" admin={user.admin === true} />;
   if (path === "#/ai" && user.role === "owner") return <NewAutomationPage email={user.email} initialMode="ai" admin={user.admin === true} />;
-  if (path === "#/secrets" && user.role === "owner") return <SecretsPage admin={user.admin === true} />;
+  if (path === "#/secrets" && user.role === "owner") return <SecretsPage />;
   if (path === "#/tokens" && user.admin === true) return <TokensPage />;
   // Account lives on Settings (decision 0164); #/account still opens it for old links.
   if (path === "#/settings" || path === "#/account") return <SettingsPage user={user} onName={onName} />;
@@ -154,7 +159,7 @@ function Route({ hash, user, onName }: { hash: string; user: User; onName: (disp
   const back = /^#\/apps\/([a-z-]+)-([a-z_]+)$/.exec(path) ?? /^#\/settings\/business\/(outlook)-([a-z_]+)$/.exec(path);
   if (back) return <BusinessPage user={user} initialTab="apps" outcome={{ app: back[1]!, code: back[2]! }} />;
   if (path === "#/settings/business") return <BusinessPage user={user} initialTab="details" />;
-  if (path === "#/onboarding" && user.role === "owner") return <OnboardingPage />;
+  if (path === "#/onboarding" && user.role === "owner") return <OnboardingPage user={user} />;
   if (path === "#/team" && user.role === "owner") return <BusinessPage user={user} initialTab="team" />;
   if (path === "#/resources" && user.role === "owner") return <BookingsPage initialTab="rooms" canManageRooms />;
   if (path === "#/bookings" && (user.role === "owner" || user.role === "operator")) {

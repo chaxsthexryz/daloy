@@ -8,20 +8,23 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   min-height: 0;
   padding: 0;
-  border: 1px solid var(--border-soft);
+  border: 0;
   border-radius: 8px;
-  background: var(--surface);
+  background: transparent;
   color: var(--muted);
   cursor: pointer;
 }
 
 .notif-btn:hover {
   color: var(--text);
-  border-color: var(--border);
+}
+
+.notif-btn:active {
+  transform: scale(0.92);
 }
 
 .notif-btn:focus-visible {
@@ -30,14 +33,20 @@
 }
 
 .notif-btn svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
+  transform-origin: 50% 12%;
+}
+
+.notif-clapper {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
 }
 
 .notif-dot {
   position: absolute;
-  top: -6px;
-  right: -6px;
+  top: 0;
+  right: 0;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -48,7 +57,9 @@
   font-size: var(--text-xs);
   font-weight: 600;
   line-height: 18px;
-  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-variant-numeric: tabular-nums;
 }
 
@@ -199,7 +210,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .notif-btn {
-    transition: color 140ms var(--ease), border-color 140ms var(--ease);
+    transition: transform 140ms var(--ease, ease), color 140ms var(--ease, ease), border-color 140ms var(--ease, ease);
+  }
+
+  .notif-dot {
+    animation: notifPop 240ms var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
   }
 
   .notif-item {
@@ -208,6 +223,11 @@
 
   .notif-panel {
     animation: notif-in 160ms var(--ease-spring);
+  }
+
+  @keyframes notifPop {
+    from { opacity: 0; transform: scale(0.4); }
+    to { opacity: 1; transform: scale(1); }
   }
 
   @keyframes notif-in {

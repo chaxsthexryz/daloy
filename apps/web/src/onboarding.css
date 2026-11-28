@@ -1,82 +1,777 @@
 /*
- * First-time onboarding (roadmap R1, decision 0082). Builds on the .wk page and .wk-button / .wk-fields / .wk-card
- * rules in workspace.css, so light and dark follow the console theme. Everything here is prefixed ob-.
+ * Full-screen 50/50 Quiver-style onboarding with cropped node-drawn vector monogram and sky identity stage.
+ * Home/Automations inline prompt (.ob-prompt) reuses console tokens so light and dark themes stay consistent.
  */
-.wk.ob > * { max-width: 640px; margin-inline: auto; }
-/* Fade-only entrance on onboarding so no transform containing block traps mobile position: fixed .ob-bar. */
-main.page.wk.ob.motion-page { animation-name: motion-fade-in; }
-.ob-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.ob-brand { color: var(--w-muted); font-size: 14px; font-weight: 700; }
-
-/* Progress: three segments, and the same fact in words just below. */
-.ob-progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.ob-progress span { height: 6px; border-radius: 3px; background: var(--w-line); transition: background-color var(--dur-base) var(--ease); }
-.ob-progress span[data-on] { background: var(--w-accent); }
-.ob-step { color: var(--w-ink); font-size: 14px; font-weight: 600; }
-
-.ob-form { display: grid; gap: 16px; }
-.ob-form h1 { font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.02em; }
-.ob-form h1:focus { outline: none; }
-.ob-form h1:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 4px; }
-.ob-form .wk-fields input[type="text"], .ob-form .wk-fields input[type="url"], .ob-form .wk-fields input:not([type]) { width: 100%; box-sizing: border-box; }
-
-.ob-logo { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; align-items: start; }
-.ob-logo .wk-muted { margin: 4px 0 8px; }
-.ob-mark { display: grid; place-items: center; width: 56px; height: 56px; overflow: hidden; border-radius: 12px; background: var(--w-select); color: var(--w-accent); font-size: 20px; font-weight: 700; }
-.ob-mark img { width: 100%; height: 100%; object-fit: contain; }
-.ob .file-picker { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; border: 1px dashed var(--w-line); border-radius: 8px; background: var(--w-bg); box-sizing: border-box; }
-.ob .file-picker:focus-within { outline: 2px solid var(--w-focus); outline-offset: 2px; }
-.ob .file-input-native { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; min-height: 0; padding: 0; margin: 0; border: 0; cursor: pointer; }
-.ob .file-picker-btn { display: inline-flex; align-items: center; min-height: 30px; padding: 0 12px; border: 1px solid var(--w-line); border-radius: 6px; background: var(--w-select); color: var(--w-ink); font-size: 13px; font-weight: 600; flex: none; }
-.ob .file-picker-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--w-muted); }
-
-.ob-set { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: 10px; }
-.ob-set legend { padding: 0; margin-bottom: 10px; color: var(--w-ink); font-size: 14px; font-weight: 700; }
-.ob-cards { display: grid; gap: 8px; }
-
-/* Selectable cards: the whole card is the label of a native radio or checkbox. */
-.ob-card { display: grid; grid-template-columns: 18px 24px minmax(0, 1fr); gap: 12px; align-items: start; min-height: 44px; padding: 12px; border: 1px solid var(--w-line); border-radius: 10px; background: var(--w-bg); cursor: pointer; transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease); }
-.ob-card:hover:not([data-disabled]) { border-color: var(--w-accent); }
-.ob-card:has(input:checked) { border-color: var(--w-accent); background: var(--w-select); }
-.ob-card:has(input:focus-visible) { outline: 2px solid var(--w-focus); outline-offset: 2px; }
-.ob-card[data-disabled] { opacity: 0.55; cursor: default; }
-.ob-card input { width: 18px; height: 18px; min-height: 0; margin: 1px 0 0; accent-color: var(--w-accent); }
-.ob-icon { width: 24px; height: 24px; color: var(--w-accent); }
-.ob-card-text { display: grid; gap: 2px; min-width: 0; }
-.ob-card-text b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 15px; font-weight: 700; }
-.ob-card-text small { color: var(--w-muted); font-size: 13px; line-height: 18px; }
-
-.ob-safe { color: var(--w-muted); font-size: 13px; line-height: 18px; }
-.ob-error { font-size: 14px; font-weight: 600; }
-.ob-bar { display: flex; justify-content: flex-end; gap: 8px; }
-.ob-bar .wk-button { min-height: 44px; padding: 0 20px; }
-
-.ob-sample { display: grid; gap: 6px; margin: 0; }
-.ob-sample div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
-.ob-sample dt { color: var(--w-muted); text-transform: capitalize; }
-.ob-sample dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
-
-/* The card on Automations. It uses the console variables because that page is not a .wk page. */
-.ob-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--accent-tint); color: var(--text); }
-.ob-prompt > div { flex: 1 1 260px; min-width: 0; }
-.ob-prompt p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
-.ob-prompt .wk-button { --w-bg: var(--surface); --w-ink: var(--text); --w-field: var(--border); --w-accent: var(--accent); --w-on-accent: var(--on-accent); text-decoration: none; }
-
-/*
- * Phones: the action bar stays fixed to the bottom edge, and --ob-kb (set from the visual viewport in Onboarding.tsx)
- * lifts it above the on-screen keyboard, so Next is never hidden behind it.
- */
-@media (max-width: 799.98px) {
-  main.page.wk.ob { padding-bottom: 96px; }
-  main.page.wk.ob > * { margin-inline: 18px; width: auto; max-width: none; }
-  /* One flow at a time: the quick menu would sit under the action bar. Save and close is the way out. */
-  .console-shell:has(.ob) .bottom-bar { display: none; }
-  .ob-head { padding-top: 14px; }
-  .ob-form h1 { font-size: 26px; line-height: 32px; font-weight: 800; }
-  .ob-form { position: relative; }
-  .ob-bar { position: fixed; z-index: 10; left: 0; right: 0; bottom: var(--ob-kb, 0px); margin: 0; padding: 10px 18px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--w-line); background: var(--w-bg); transition: bottom var(--dur-fast) var(--ease); }
-  .ob-bar .wk-button { flex: 1; }
-  .ob-bar .wk-button.blue { flex: 2; }
-  .ob-prompt { margin-inline: 0; }
+.ob-load {
+  max-width: 520px;
+  margin: 48px auto;
+  padding: 24px;
 }
-@media (prefers-reduced-motion: reduce) { .ob-bar, .ob-card, .ob-progress span { transition: none; } }
+
+.ob-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #ffffff;
+  color: #111318;
+  font-family: var(--font-sans);
+}
+
+/* LEFT 50%: Form Column */
+.ob-left {
+  display: flex;
+  flex-direction: column;
+  padding: 24px 36px 32px;
+  background: #ffffff;
+  min-width: 0;
+}
+
+.ob-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ob-top-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #111318;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.ob-top-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  flex: none;
+}
+
+.ob-center {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: min(460px, 100%);
+  margin: 0 auto;
+  padding: 24px 0 8px;
+}
+
+.ob-step-view {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  animation: motion-fade-in 220ms var(--ease, ease) both;
+}
+
+.ob-header {
+  position: relative;
+  text-align: center;
+}
+
+.ob-header h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #111318;
+}
+
+.ob-header h1:focus {
+  outline: none;
+}
+
+.ob-header p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #5b6372;
+}
+
+.ob-split button.ob-back-chevron {
+  position: absolute;
+  left: -40px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #5b6372;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ob-split button.ob-back-chevron:hover:not(:disabled) {
+  background: #f3f4f6;
+  border-color: transparent;
+  color: #111318;
+}
+
+.ob-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ob-field-lbl {
+  font-size: var(--text-xs, 13px);
+  font-weight: 600;
+  color: #374151;
+}
+
+.ob-input-shell {
+  position: relative;
+}
+
+.ob-text-in {
+  box-sizing: border-box;
+  width: 100%;
+  height: 46px;
+  padding: 0 40px 0 14px;
+  border: 1px solid #d1d5df;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #111318;
+  font-family: inherit;
+  font-size: 15px;
+  outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.ob-text-in:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.ob-text-in.is-invalid {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.ob-valid-icon {
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ob-field-err {
+  margin: 2px 0 0;
+  font-size: var(--text-xs, 13px);
+  color: #dc2626;
+  font-weight: 500;
+}
+
+.ob-split button.ob-cta {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #2b50bf;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+
+.ob-split button.ob-cta:hover:not(:disabled) {
+  background: #1e3fa3;
+  color: #ffffff;
+}
+
+.ob-split button.ob-cta:disabled {
+  background: #9ca3af;
+  border: 0;
+  color: #ffffff;
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+
+.ob-split button.ob-skip {
+  border: 0;
+  background: transparent;
+  color: #2b50bf;
+  font-family: inherit;
+  font-size: var(--text-xs, 13px);
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 10px;
+  margin: 0 auto;
+}
+
+.ob-split button.ob-skip:hover:not(:disabled) {
+  background: transparent;
+  color: #1e3fa3;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Step 2: 3 Role Radio Cards + Optional Focus Chips */
+.ob-role-list {
+  display: grid;
+  gap: 10px;
+}
+
+.ob-role-card {
+  display: grid;
+  grid-template-columns: 18px 22px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 13px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ob-role-card:hover {
+  border-color: #93c5fd;
+}
+
+.ob-role-card[data-checked] {
+  border-color: #2b50bf;
+  background: #eff6ff;
+}
+
+.ob-role-card input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 2px 0 0;
+  accent-color: #2b50bf;
+}
+
+.ob-role-icon {
+  width: 22px;
+  height: 22px;
+  color: #2b50bf;
+  margin-top: 1px;
+}
+
+.ob-role-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ob-role-copy strong {
+  font-size: 15px;
+  font-weight: 650;
+  color: #111318;
+}
+
+.ob-role-copy small {
+  font-size: var(--text-xs, 13px);
+  line-height: 1.4;
+  color: #5b6372;
+}
+
+.ob-focus-block {
+  display: grid;
+  gap: 8px;
+}
+
+.ob-focus-lbl {
+  margin: 0;
+  font-size: var(--text-xs, 13px);
+  font-weight: 600;
+  color: #374151;
+}
+
+.ob-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ob-split button.ob-focus-chip {
+  height: 34px;
+  min-height: 0;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #d1d5df;
+  background: #ffffff;
+  color: #374151;
+  font-family: inherit;
+  font-size: var(--text-xs, 13px);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ob-split button.ob-focus-chip[aria-pressed="true"] {
+  border-color: #2b50bf;
+  background: #eff6ff;
+  color: #2b50bf;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+/* Step 3: Curated Templates */
+.ob-tpl-list {
+  display: grid;
+  gap: 10px;
+}
+
+.ob-tpl-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: stretch;
+  padding: 14px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.ob-tpl-meta {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+
+.ob-tpl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ob-tpl-head strong {
+  font-size: 14px;
+  font-weight: 650;
+  color: #111318;
+}
+
+.ob-tpl-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+}
+
+.ob-tpl-apps {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.ob-tpl-app-pill {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid #e5e7eb;
+  background: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ob-tpl-apps img {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+
+.ob-tpl-meta p {
+  margin: 0;
+  font-size: var(--text-xs, 13px);
+  line-height: 1.4;
+  color: #5b6372;
+}
+
+.ob-split button.ob-tpl-btn {
+  height: 36px;
+  min-height: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #2b50bf;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: var(--text-xs, 13px);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ob-split button.ob-tpl-btn:hover:not(:disabled) {
+  background: #1e3fa3;
+  color: #ffffff;
+}
+
+.ob-split button.ob-tpl-btn:disabled {
+  background: #9ca3af;
+  color: #ffffff;
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.ob-step3-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.ob-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.ob-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d1d5db;
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.ob-dot.is-on {
+  background: #2b50bf;
+  transform: scale(1.15);
+}
+
+/* RIGHT 50%: Interactive Stage & Cropped Vector Monogram */
+.ob-right {
+  padding: 18px;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  background: #ffffff;
+  min-width: 0;
+}
+
+.ob-stage {
+  position: relative;
+  flex: 1 1 auto;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  background-color: #f3f4f6;
+  background-image: radial-gradient(#d1d5db 1.25px, transparent 1.25px);
+  background-size: 18px 18px;
+  border: 1px solid #e5e7eb;
+}
+
+.ob-stage-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: stretch;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ob-stage-monogram {
+  transform: scale(0.97);
+}
+
+.ob-stage-monogram[data-active] {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.ob-stage-sky {
+  z-index: 1;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1d4ed8 0%, #2b50bf 30%, #4f8ef7 62%, #7cc4ff 100%);
+  background-size: 240% 240%;
+  animation: ob-sky-shift 14s ease-in-out infinite alternate;
+  transform: translateX(22px) scale(0.98);
+}
+
+.ob-stage-sky[data-active] {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0) scale(1);
+}
+
+.ob-stage-sky::before,
+.ob-stage-sky::after {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ob-stage-sky::before {
+  background: radial-gradient(circle at 24% 24%, rgba(255, 255, 255, 0.45) 0%, transparent 45%);
+  animation: ob-sky-orb-a 16s ease-in-out infinite alternate;
+}
+
+.ob-stage-sky::after {
+  background: radial-gradient(circle at 78% 76%, rgba(191, 219, 254, 0.48) 0%, transparent 48%);
+  animation: ob-sky-orb-b 20s ease-in-out infinite alternate;
+}
+
+@keyframes ob-sky-shift {
+  0% { background-position: 0% 25%; }
+  50% { background-position: 85% 70%; }
+  100% { background-position: 20% 95%; }
+}
+
+@keyframes ob-sky-orb-a {
+  0% { transform: translate(-6%, -4%) scale(1); }
+  100% { transform: translate(10%, 8%) scale(1.12); }
+}
+
+@keyframes ob-sky-orb-b {
+  0% { transform: translate(8%, 6%) scale(1.06); }
+  100% { transform: translate(-10%, -8%) scale(0.96); }
+}
+
+.vm-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+}
+
+.vm-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.vm-fill {
+  fill: rgba(37, 99, 235, 0.03);
+  stroke: none;
+  transition: opacity 280ms ease;
+}
+
+.vm-path {
+  fill: none;
+  stroke: #3b82f6;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.vm-node {
+  fill: #ffffff;
+  stroke: #3b82f6;
+  stroke-width: 1.6;
+}
+
+.vm-cursor {
+  fill: #3b82f6;
+  stroke: #ffffff;
+  stroke-width: 1.4;
+}
+
+.vm-guide {
+  fill: none;
+  stroke: rgba(71, 85, 105, 0.34);
+  stroke-width: 0.65;
+  stroke-dasharray: 2 2.4;
+  vector-effect: non-scaling-stroke;
+}
+
+.vm-tick {
+  fill: none;
+  stroke: rgba(71, 85, 105, 0.42);
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Step 2 & 3 Sky Identity Card */
+.ob-identity-preview {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-left: 10%;
+}
+
+.ob-identity-card {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.94);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border-radius: 32px 0 0 32px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-right: 0;
+  box-shadow: 0 28px 64px rgba(15, 36, 84, 0.24);
+  padding: 36px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.ob-id-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.ob-id-badge {
+  width: 88px;
+  height: 88px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #2b50bf 0%, #3b82f6 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-shadow: 0 12px 26px rgba(43, 80, 191, 0.34);
+}
+
+.ob-id-letter {
+  font-size: 40px;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.ob-id-text {
+  min-width: 0;
+}
+
+.ob-id-name {
+  font-size: clamp(24px, 2.5vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #111318;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ob-id-sub {
+  margin-top: 6px;
+  font-size: 14px;
+  color: #5b6372;
+}
+
+.ob-id-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(17, 19, 24, 0.08);
+}
+
+.ob-id-tag {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #2b50bf;
+  font-size: var(--text-xs, 13px);
+  font-weight: 600;
+}
+
+/* Home / Automations inline setup banner */
+.ob-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--text);
+}
+
+.ob-prompt > div {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.ob-prompt p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.ob-prompt .wk-button {
+  --w-bg: var(--surface);
+  --w-ink: var(--text);
+  --w-field: var(--border);
+  --w-accent: var(--accent);
+  --w-on-accent: var(--on-accent);
+  text-decoration: none;
+}
+
+@media (max-width: 960px) {
+  .ob-split {
+    grid-template-columns: 1fr;
+  }
+
+  .ob-left {
+    padding: 20px 18px 28px;
+  }
+
+  .ob-back-chevron {
+    left: 0;
+    top: -36px;
+    transform: none;
+  }
+
+  .ob-right {
+    display: none;
+  }
+
+  .ob-tpl-card {
+    grid-template-columns: 1fr;
+  }
+
+  .ob-tpl-side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-step-view,
+  .ob-stage,
+  .ob-stage-layer,
+  .ob-stage-sky,
+  .ob-stage-sky::before,
+  .ob-stage-sky::after,
+  .ob-dot,
+  .vm-fill {
+    animation: none;
+    transition: none;
+  }
+}

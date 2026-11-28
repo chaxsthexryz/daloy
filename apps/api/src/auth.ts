@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto";
-import { claimInvite, joinWorkspace, manilaDay, membershipOf, passwordResets, sessions, users, workspaceLanguage, workspaceMembers, type Db } from "@daloy/db";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { call, claimInvite, decryptSecret, encryptSecret, joinWorkspace, manilaDay, membershipOf, passwordResets, sessions, users, workspaceLanguage, workspaceMembers, type Db, type EncryptedSecret } from "@daloy/db";
 import { builtInEmailCopy } from "@daloy/engine";
 import {
   BadRequestException,
@@ -17,6 +17,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   Res,
   UnauthorizedException,
@@ -31,7 +32,19 @@ import { CONFIG, CurrentUser, DB, isUniqueViolation, RateLimit, sha256, ZodPipe,
 import { isPlatformAdmin } from "./admin";
 
 const COOKIE = "daloy_session";
+const GOOGLE_LOGIN_COOKIE = "daloy_google_login";
+const GOOGLE_LOGIN_AAD_ID = "auth";
+const GOOGLE_LOGIN_AAD_NAME = "google_login";
+const GOOGLE_LOGIN_TTL_MS = 10 * 60_000;
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+
+const googleCallbackUrl = (publicUrl: string | undefined) => `${(publicUrl ?? "http://localhost:3000").replace(/\/+$/, "")}/auth/google/callback`;
+
+function safeEq(a: string, b: string): boolean {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ab.length === bb.length && timingSafeEqual(ab, bb);
+}
 // Sign-ups per client IP per hour. The test suites raise it, since every account there comes from 127.0.0.1.
 const REGISTER_LIMIT = Number(process.env.REGISTER_LIMIT_PER_HOUR || 10);
 if (!Number.isInteger(REGISTER_LIMIT) || REGISTER_LIMIT < 1) throw new Error("REGISTER_LIMIT_PER_HOUR must be a whole number above 0");
@@ -268,6 +281,123 @@ export class AuthController {
   async setProfile(@CurrentUser() user: SessionUser, @Body(new ZodPipe(profileInput)) body: z.output<typeof profileInput>) {
     await this.db.update(users).set({ displayName: body.displayName }).where(eq(users.id, user.id));
     return { displayName: body.displayName };
+  }
+
+  @Get("providers")
+  providers() {
+    return { google: Boolean(this.config.providers?.googleOAuth) };
+  }
+
+  @Get("google/start")
+  @UseGuards(RateLimit(20))
+  googleStart(@Res() res: Response) {
+    const google = this.config.providers?.googleOAuth;
+    if (!google) return res.redirect(302, "/#/signin?auth_error=google_not_configured");
+    const state = randomBytes(24).toString("base64url");
+    const verifier = randomBytes(32).toString("base64url");
+    const challenge = createHash("sha256").update(verifier).digest("base64url");
+    const sealed = encryptSecret(this.config.secretsKey, GOOGLE_LOGIN_AAD_ID, GOOGLE_LOGIN_AAD_NAME, JSON.stringify({ state, verifier }));
+    res.cookie(GOOGLE_LOGIN_COOKIE, JSON.stringify(sealed), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: this.config.secureCookies,
+      path: "/auth/google",
+      maxAge: GOOGLE_LOGIN_TTL_MS,
+    });
+    const url = new URL(google.authorize);
+    url.searchParams.set("client_id", google.clientId);
+    url.searchParams.set("redirect_uri", googleCallbackUrl(this.config.publicUrl));
+    url.searchParams.set("response_type", "code");
+    url.searchParams.set("scope", "openid email profile");
+    url.searchParams.set("state", state);
+    url.searchParams.set("code_challenge", challenge);
+    url.searchParams.set("code_challenge_method", "S256");
+    url.searchParams.set("prompt", "select_account");
+    return res.redirect(302, url.toString());
+  }
+
+  @Get("google/callback")
+  @UseGuards(RateLimit(30))
+  async googleCallback(@Req() req: Request, @Res() res: Response, @Query() q: Record<string, unknown>) {
+    res.set({ "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" });
+    res.clearCookie(GOOGLE_LOGIN_COOKIE, { path: "/auth/google" });
+    const fail = (code: string) => res.redirect(302, `/#/signin?auth_error=${code}`);
+    const str = (k: string) => (typeof q[k] === "string" ? (q[k] as string) : "");
+    const google = this.config.providers?.googleOAuth;
+    if (!google) return fail("google_not_configured");
+    if (str("error")) return fail("google_cancelled");
+
+    const rawCookie: unknown = req.cookies?.[GOOGLE_LOGIN_COOKIE];
+    const code = str("code");
+    const state = str("state");
+    if (typeof rawCookie !== "string" || !code || !state) return fail("google_expired");
+
+    let verifier: string;
+    try {
+      const sealed = JSON.parse(rawCookie) as EncryptedSecret;
+      const decoded = JSON.parse(decryptSecret(this.config.secretsKey, GOOGLE_LOGIN_AAD_ID, GOOGLE_LOGIN_AAD_NAME, sealed)) as {
+        state?: unknown;
+        verifier?: unknown;
+      };
+      if (typeof decoded.state !== "string" || typeof decoded.verifier !== "string" || !safeEq(decoded.state, state)) {
+        return fail("google_expired");
+      }
+      verifier = decoded.verifier;
+    } catch {
+      return fail("google_expired");
+    }
+
+    try {
+      const form = new URLSearchParams({
+        client_id: google.clientId,
+        client_secret: google.clientSecret,
+        code,
+        code_verifier: verifier,
+        grant_type: "authorization_code",
+        redirect_uri: googleCallbackUrl(this.config.publicUrl),
+      });
+      const tokenRes = await call(
+        google.token,
+        { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: form.toString() },
+        this.config.providers?.timeoutMs ?? 10_000,
+        false,
+        "Google sign-in",
+      );
+      const accessToken = typeof tokenRes.body.access_token === "string" ? tokenRes.body.access_token : "";
+      if (tokenRes.status !== 200 || !accessToken) return fail("google_failed");
+
+      const infoRes = await call(
+        google.userinfo,
+        { headers: { authorization: `Bearer ${accessToken}` } },
+        this.config.providers?.timeoutMs ?? 10_000,
+        false,
+        "Google sign-in",
+      );
+      const rawEmail = typeof infoRes.body.email === "string" ? infoRes.body.email.trim().toLowerCase() : "";
+      const verified = infoRes.body.email_verified === true;
+      if (infoRes.status !== 200 || !verified || !rawEmail.includes("@")) return fail("google_failed");
+
+      const rawName = typeof infoRes.body.name === "string" ? infoRes.body.name.trim().replace(/\p{Cc}+/gu, "").slice(0, 60) || null : null;
+      const [existing] = await this.db.select().from(users).where(eq(users.email, rawEmail));
+      if (existing) {
+        const membership = await membershipOf(this.db, existing.id);
+        if (!membership) return fail("google_no_workspace");
+        await this.startSession(existing.id, res);
+        return res.redirect(302, "/#/");
+      }
+
+      if (isPlatformAdmin(this.config.platformAdmins, rawEmail)) return fail("google_admin_blocked");
+      const passwordHash = await hash(randomBytes(32).toString("hex"));
+      const created = await this.db.transaction(async (tx) => {
+        const [u] = await tx.insert(users).values({ email: rawEmail, passwordHash, displayName: rawName, ...signupPlan() }).returning();
+        await joinWorkspace(tx, u!.id, u!.id, "owner");
+        return u!;
+      });
+      await this.startSession(created.id, res);
+      return res.redirect(302, "/#/onboarding");
+    } catch {
+      return fail("google_failed");
+    }
   }
 
   @Get("me")

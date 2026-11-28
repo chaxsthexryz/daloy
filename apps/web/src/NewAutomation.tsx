@@ -331,12 +331,6 @@ export function NewAutomationPage({
   if (mode === "ai") {
     return (
       <main className="page ops gp lib motion-page">
-        <header className="act-head">
-          <div>
-            <h1>{t("Build with AI")}</h1>
-            <p className="act-sub">{t("Describe an automation in plain words and turn it into editable steps.")}</p>
-          </div>
-        </header>
         <BuildWithAiPage email={email} admin={admin} embedded />
       </main>
     );
@@ -344,14 +338,14 @@ export function NewAutomationPage({
 
   return (
     <main className="page ops gp lib motion-page">
-      <header className="act-head">
-        <div>
+      <header className="ops-head">
+        <div className="ops-title">
           <h1>{t("Templates")}</h1>
-          <p className="act-sub">{t("Choose the workflow closest to the way your team works.")}</p>
+          <p className="ops-lede">{t("Choose the workflow closest to the way your team works.")}</p>
         </div>
-        <div className="act-actions">
-          <a className="act-button" href="#/ai">{t("Build with AI")}</a>
-          <a className="act-button" href="#/automations">{t("All automations")}</a>
+        <div className="ops-actions">
+          <a className="ops-button primary" href="#/ai">{t("Build with AI")}</a>
+          <a className="ops-button" href="#/automations">{t("All automations")}</a>
         </div>
       </header>
       <div className="lib-main">

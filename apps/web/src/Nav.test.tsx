@@ -88,7 +88,7 @@ describe("staff navigation", () => {
     expect(html).toContain("rail-hover-pill");
     expect(html).not.toContain("rail-quick-jump");
     expect(html).not.toContain("Ctrl K");
-    expect(html).toContain(">kymavo</span>");
+    expect(html).toContain(">kymavo Cloud</span>");
   });
 
   it("renders the Help and support button in the sidebar footer for owners and operators", () => {

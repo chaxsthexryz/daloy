@@ -1,5 +1,4 @@
 import "./workspace.css";
-import { Breadcrumb } from "./Breadcrumb";
 import { useLanguage } from "./Language";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
@@ -146,7 +145,6 @@ export function AiModelPage() {
     <main className="page wk wk-ai">
       <header className="wk-head">
         <div>
-          <Breadcrumb items={[{ label: t("Settings"), href: "#/settings" }, { label: t("Advanced"), href: "#/advanced" }, { label: t("AI model") }]} />
           <div className="wk-title-row">
             <h1>{t("AI model")}</h1>
           </div>

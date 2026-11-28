@@ -1,5 +1,4 @@
 import "./workspace.css";
-import { Breadcrumb } from "./Breadcrumb";
 import { useEffect, useState } from "react";
 import { api, type Workflow } from "./api";
 import { useLanguage } from "./Language";
@@ -33,7 +32,6 @@ export function AdvancedPage() {
     <main className="page wk wk-advanced">
       <header className="wk-head">
         <div>
-          <Breadcrumb items={[{ label: t("Settings"), href: "#/settings" }, { label: t("Advanced") }]} />
           <div className={phone ? undefined : "wk-title-row"}>
             <h1>{t("Advanced")}</h1>
           </div>

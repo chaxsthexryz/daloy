@@ -113,12 +113,13 @@ describe("HomePage Console Blocks", () => {
     expect(html).toContain("Resort inquiry reply");
     expect(html).toContain("Google Drive");
     expect(html).toContain("Token expired for Receipt archive");
-    expect(html).toContain('class="hm-area-svg"');
+    expect(html).toContain('data-slot="github-activity"');
+    expect(html).toContain('data-slot="animated-counter"');
+    expect(html).toContain("Running automations (2)");
     expect(html).toContain('class="hm-donut-wrap"');
     expect(html).toContain("Connected apps");
     expect(html).toContain("Gmail");
     expect(html).toContain("Connected");
-    expect(html).toContain('href="#/w/wf-1"');
   });
 
   it("keeps Needs you, Problems, and What ran as h2 headings and renders healthy zero states", () => {

@@ -1,0 +1,883 @@
+/* RareUI pure CSS components adapted to kymavo design tokens (>= 13px floor & reduced-motion safe). */
+
+/* 1. Animated Counter (odometer digit wheels) */
+.rare-counter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.rare-counter-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rare-counter-wheels {
+  display: inline-flex;
+  align-items: center;
+  user-select: none;
+}
+.rare-counter-fix,
+.rare-counter-mark {
+  display: inline-block;
+}
+.rare-counter-digit {
+  position: relative;
+  display: inline-grid;
+  height: 1.35em;
+  line-height: 1.35;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0) 0%,
+    rgb(0 0 0 / 0.1) 8%,
+    #000 22%,
+    #000 78%,
+    rgb(0 0 0 / 0.1) 92%,
+    rgb(0 0 0 / 0) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0) 0%,
+    rgb(0 0 0 / 0.1) 8%,
+    #000 22%,
+    #000 78%,
+    rgb(0 0 0 / 0.1) 92%,
+    rgb(0 0 0 / 0) 100%
+  );
+}
+.rare-counter-sizer {
+  visibility: hidden;
+  grid-area: 1 / 1;
+}
+.rare-counter-sizer::before,
+.rare-counter-face::before {
+  content: attr(data-face);
+}
+.rare-counter-attr::before {
+  content: attr(data-char);
+}
+.rare-counter-stack {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+  transition: transform 540ms var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.rare-counter-face {
+  height: 1.35em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 2. GitHub Activity Heatmap (square cells measured by ResizeObserver; zero stretch) */
+.rare-gh {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-bottom: 58px;
+}
+.rare-gh.is-empty-tray {
+  padding-bottom: 0;
+}
+.rare-gh-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: var(--text-xs, 13px);
+  color: var(--a-muted, var(--muted));
+}
+.rare-gh-summary strong {
+  color: var(--a-ink, var(--text));
+  font-weight: 600;
+}
+.rare-gh-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-xs, 13px);
+  color: var(--a-muted, var(--muted));
+}
+.rare-gh-legend-cell {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+  border: 1px solid color-mix(in srgb, var(--a-ink, var(--text)) 7%, transparent);
+}
+.rare-gh-grid-wrap {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+}
+.rare-gh-months {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  margin-bottom: 5px;
+}
+.rare-gh-month-slot {
+  position: relative;
+  height: 16px;
+  flex: none;
+}
+.rare-gh-month-slot span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: var(--text-xs, 13px);
+  line-height: 16px;
+  color: var(--a-muted, var(--muted));
+  white-space: nowrap;
+}
+.rare-gh-weeks {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  overflow: hidden;
+}
+.rare-gh-week {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: none;
+}
+.page button.rare-gh-cell,
+.rare-gh-cell {
+  flex: none;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--a-ink, var(--text)) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--a-ink, var(--text)) 6%, transparent);
+  padding: 0 !important;
+  margin: 0;
+  line-height: 0;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: transform 120ms var(--ease, ease), border-color 120ms var(--ease, ease);
+}
+.rare-gh-cell:hover,
+.rare-gh-cell:focus-visible {
+  border-color: var(--a-accent, var(--accent));
+  transform: scale(1.14);
+  outline: none;
+}
+.rare-gh-cell[data-level="1"] {
+  background: color-mix(in srgb, var(--a-accent, var(--accent)) 28%, var(--a-bg, var(--surface)));
+  border-color: color-mix(in srgb, var(--a-accent, var(--accent)) 34%, transparent);
+}
+.rare-gh-cell[data-level="2"] {
+  background: color-mix(in srgb, var(--a-accent, var(--accent)) 52%, var(--a-bg, var(--surface)));
+  border-color: color-mix(in srgb, var(--a-accent, var(--accent)) 58%, transparent);
+}
+.rare-gh-cell[data-level="3"] {
+  background: color-mix(in srgb, var(--a-accent, var(--accent)) 76%, var(--a-bg, var(--surface)));
+  border-color: color-mix(in srgb, var(--a-accent, var(--accent)) 82%, transparent);
+}
+.rare-gh-cell[data-level="4"] {
+  background: var(--a-accent, var(--accent));
+  border-color: var(--a-accent, var(--accent));
+}
+.rare-gh-legend-cell[data-level="0"] { background: color-mix(in srgb, var(--a-ink, var(--text)) 6%, transparent); }
+.rare-gh-legend-cell[data-level="1"] { background: color-mix(in srgb, var(--a-accent, var(--accent)) 28%, var(--a-bg, var(--surface))); }
+.rare-gh-legend-cell[data-level="2"] { background: color-mix(in srgb, var(--a-accent, var(--accent)) 52%, var(--a-bg, var(--surface))); }
+.rare-gh-legend-cell[data-level="3"] { background: color-mix(in srgb, var(--a-accent, var(--accent)) 76%, var(--a-bg, var(--surface))); }
+.rare-gh-legend-cell[data-level="4"] { background: var(--a-accent, var(--accent)); }
+
+.rare-gh-tip {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 8px));
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--a-ink, var(--text));
+  color: var(--a-bg, var(--surface));
+  font-size: var(--text-xs, 13px);
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  box-shadow: var(--shadow-overlay);
+  animation: rareFadePop 140ms var(--ease, ease) both;
+}
+
+.rare-gh-tray {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--a-line, var(--border-soft));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--a-canvas, var(--sunken)) 88%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+  transition: border-color 140ms var(--ease, ease), box-shadow 200ms var(--ease, ease);
+}
+.rare-gh-tray[data-open="true"] {
+  top: 0;
+  z-index: 5;
+  background: color-mix(in srgb, var(--a-bg, var(--surface)) 95%, transparent);
+  box-shadow: var(--shadow-overlay);
+}
+.rare-gh-tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  min-height: 44px;
+}
+.rare-gh-tray-title {
+  font-size: var(--text-xs, 13px);
+  font-weight: 500;
+  color: var(--a-ink, var(--text));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rare-gh-tray-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.rare-gh-avatars {
+  display: inline-flex;
+  align-items: center;
+}
+.rare-gh-avatar {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--a-select, var(--accent-tint));
+  color: var(--a-accent, var(--accent));
+  border: 2px solid var(--a-bg, var(--surface));
+  font-size: var(--text-xs, 13px);
+  font-weight: 600;
+  text-transform: uppercase;
+  margin-left: -7px;
+}
+.rare-gh-avatar:first-child { margin-left: 0; }
+.rare-gh-toggle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid var(--a-line, var(--border-soft));
+  border-radius: 999px;
+  background: var(--a-bg, var(--surface));
+  color: var(--a-muted, var(--muted));
+  cursor: pointer;
+  transition: color 140ms var(--ease, ease), border-color 140ms var(--ease, ease);
+}
+.rare-gh-toggle:hover {
+  color: var(--a-ink, var(--text));
+  border-color: var(--a-field, var(--border));
+}
+.rare-gh-toggle svg {
+  transition: transform 240ms var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1));
+}
+.rare-gh-tray[data-open="true"] .rare-gh-toggle svg {
+  transform: rotate(180deg);
+}
+.rare-gh-tray-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 8px 10px;
+  overflow: auto;
+  display: grid;
+  gap: 2px;
+  border-top: 1px solid var(--a-line, var(--border-soft));
+  animation: rareTrayIn 220ms var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+.rare-gh-tray-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 9px;
+  color: var(--a-ink, var(--text));
+  text-decoration: none;
+  font-size: var(--text-xs, 13px);
+  transition: background-color 120ms var(--ease, ease);
+}
+.rare-gh-tray-row:hover {
+  background: var(--a-canvas, var(--sunken));
+  text-decoration: none;
+}
+.rare-gh-tray-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.rare-gh-tray-count {
+  color: var(--a-muted, var(--muted));
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* 3. RareUI Theme Selector (4:3 miniature preview cards) */
+.rare-theme-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.rare-theme-legend {
+  display: block;
+  margin-bottom: 10px;
+  font-size: var(--text-xs, 13px);
+  font-weight: 600;
+  color: var(--w-ink, var(--text));
+}
+.rare-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 480px;
+}
+.rare-theme-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-width: 0;
+  margin: 0;
+}
+.rare-theme-radio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 2;
+}
+.rare-theme-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--w-sunken, var(--sunken));
+  border: 1px solid var(--w-line, var(--border-soft));
+  container-type: inline-size;
+  transition: border-color 150ms var(--ease, ease), box-shadow 150ms var(--ease, ease);
+}
+.rare-theme-option:hover .rare-theme-card {
+  border-color: var(--w-field, var(--border));
+}
+.rare-theme-option[data-state="checked"] .rare-theme-card {
+  border-color: var(--w-accent, var(--accent));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--w-accent, var(--accent)) 28%, transparent);
+}
+.rare-theme-radio:focus-visible + .rare-theme-card {
+  outline: 2px solid var(--w-focus, var(--focus));
+  outline-offset: 2px;
+}
+.rare-theme-label {
+  font-size: var(--text-xs, 13px);
+  font-weight: 500;
+  color: var(--w-muted, var(--muted));
+  transition: color 150ms var(--ease, ease);
+}
+.rare-theme-option[data-state="checked"] .rare-theme-label {
+  color: var(--w-ink, var(--text));
+  font-weight: 600;
+}
+.rare-theme-window {
+  position: absolute;
+  top: 13cqw;
+  left: 13cqw;
+  right: -10cqw;
+  bottom: -10cqw;
+  border-top-left-radius: 6cqw;
+  background: var(--ts-sidebar);
+  display: flex;
+  box-shadow: 0 0 0 1px var(--ts-border), 0 1px 3px rgb(0 0 0 / 0.08);
+  overflow: hidden;
+}
+.rare-theme-side {
+  width: 26cqw;
+  flex: none;
+  padding: 4.5cqw 3cqw;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5cqw;
+}
+.rare-theme-dots {
+  display: flex;
+  gap: 1.4cqw;
+  padding: 0 1.2cqw 3cqw;
+}
+.rare-theme-dots i {
+  width: 2.2cqw;
+  height: 2.2cqw;
+  border-radius: 999px;
+  background: var(--ts-muted);
+  display: block;
+}
+.rare-theme-nav-pill {
+  height: 4.8cqw;
+  border-radius: 1.6cqw;
+  padding: 0 1.4cqw;
+  display: flex;
+  align-items: center;
+}
+.rare-theme-nav-pill.is-active {
+  background: var(--ts-muted);
+}
+.rare-theme-bar {
+  display: block;
+  height: 2.2cqw;
+  border-radius: 999px;
+  background: var(--ts-muted);
+}
+.rare-theme-bar.is-strong {
+  background: var(--ts-strong);
+}
+.rare-theme-pane {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-top: 3cqw;
+  border-top-left-radius: 4.5cqw;
+  background: var(--ts-panel);
+  padding: 5.5cqw 0 0 5.5cqw;
+  box-shadow: 0 0 0 1px var(--ts-border);
+  display: flex;
+  flex-direction: column;
+  gap: 3cqw;
+}
+.rare-theme-tiles {
+  display: flex;
+  gap: 2.6cqw;
+}
+.rare-theme-tile {
+  width: 19cqw;
+  height: 12cqw;
+  border-radius: 2.6cqw;
+  background: var(--ts-tile);
+  box-shadow: 0 0 0 1px var(--ts-border);
+  flex: none;
+}
+.rare-theme-block {
+  width: 68cqw;
+  height: 22cqw;
+  border-radius: 2.6cqw;
+  background: var(--ts-tile);
+  box-shadow: 0 0 0 1px var(--ts-border);
+}
+.rare-theme-half {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 0 0 50%);
+}
+
+/* 4. RareUI AI Prompt Box */
+.rare-prompt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: 22px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-card);
+  transition: border-color 140ms var(--ease, ease), box-shadow 140ms var(--ease, ease);
+}
+.rare-prompt:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+.rare-prompt-field-wrap {
+  position: relative;
+  padding: 15px 18px 8px;
+}
+.rare-prompt-box-height {
+  position: relative;
+  min-height: 26px;
+}
+.rare-prompt-ph {
+  position: absolute;
+  inset: 0 auto auto 0;
+  right: 0;
+  pointer-events: none;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: rarePlaceholderIn 280ms var(--ease-spring, ease) both;
+}
+.rare-prompt-input {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 26px;
+  max-height: 192px;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px !important;
+  line-height: 24px !important;
+  resize: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  overflow-y: auto;
+}
+.rare-prompt-ghost {
+  position: absolute;
+  inset: 15px 18px auto;
+  pointer-events: none;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: visible;
+}
+.rare-prompt-ghost-word {
+  display: inline-block;
+}
+.rare-prompt-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px 12px 14px;
+}
+.rare-prompt-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.rare-prompt-lib-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--sunken);
+  color: var(--text);
+  font-size: var(--text-xs, 13px);
+  font-weight: 500;
+  cursor: pointer;
+}
+.rare-prompt-lib-btn:hover:not(:disabled),
+.rare-prompt-lib-btn[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.rare-prompt-lib-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  z-index: 40;
+  width: min(500px, calc(100vw - 48px));
+  max-height: 310px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-overlay);
+  overflow: hidden;
+  animation: rareFadePop 160ms var(--ease-spring, ease) both;
+}
+.rare-prompt-lib-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: var(--text-xs, 13px);
+}
+.rare-prompt-lib-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  scrollbar-width: none;
+}
+.rare-prompt-lib-tab {
+  flex: none;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-xs, 13px);
+  font-weight: 500;
+  cursor: pointer;
+}
+.rare-prompt-lib-tab[aria-pressed="true"] {
+  background: var(--accent-tint);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.rare-prompt-lib-list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  display: grid;
+  gap: 3px;
+}
+.rare-prompt-lib-item {
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  display: grid;
+  gap: 2px;
+  cursor: pointer;
+}
+.rare-prompt-lib-item:hover {
+  background: var(--sunken);
+}
+.rare-prompt-lib-item strong {
+  font-size: var(--text-xs, 13px);
+  font-weight: 600;
+}
+.rare-prompt-lib-item span {
+  font-size: var(--text-xs, 13px);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rare-prompt-lib-foot {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border-soft);
+  background: var(--sunken);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--text-xs, 13px);
+}
+.rare-prompt-lib-foot a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.rare-prompt-lib-foot a:hover {
+  text-decoration: underline;
+}
+
+.rare-prompt-send-wrap {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.rare-prompt-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+  background: conic-gradient(from 0deg, transparent 0%, transparent 35%, var(--accent) 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: rareSpin 1s linear infinite;
+  pointer-events: none;
+}
+.rare-prompt-send {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  display: grid;
+  place-items: center;
+  background: var(--text);
+  color: var(--surface);
+  cursor: pointer;
+}
+.rare-prompt-send:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.rare-prompt-send:disabled {
+  background: var(--sunken) !important;
+  color: var(--muted) !important;
+  cursor: default;
+}
+
+/* 5. RareUI Streaming Response */
+.rare-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.rare-stream-body p,
+.rare-stream-body ul,
+.rare-stream-body ol,
+.rare-stream-body blockquote {
+  margin: 0;
+}
+.rare-stream-body > * + * {
+  margin-top: 8px;
+}
+.rare-stream-body ul,
+.rare-stream-body ol {
+  padding-left: 20px;
+}
+.rare-stream-body blockquote {
+  border-left: 3px solid var(--border);
+  padding-left: 12px;
+  color: var(--muted);
+}
+.rare-stream-code {
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--sunken);
+  overflow: hidden;
+}
+.rare-stream-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: var(--text-xs, 13px);
+  color: var(--muted);
+}
+.rare-stream-code pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font: 13px/1.5 var(--font-mono);
+}
+.rare-stream-inline-code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--sunken);
+  font: 0.88em var(--font-mono);
+}
+.rare-stream-caret {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  vertical-align: middle;
+  animation: rareCaretPulse 900ms ease-in-out infinite;
+}
+.rare-stream-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  animation: rareFadePop 220ms var(--ease, ease) both;
+}
+.rare-stream-act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 !important;
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  cursor: pointer;
+}
+.rare-stream-act:hover,
+.rare-stream-act[aria-pressed="true"] {
+  background: var(--sunken) !important;
+  color: var(--text) !important;
+}
+
+@keyframes rareFadePop {
+  from { opacity: 0; transform: translateY(3px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes rareTrayIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes rarePlaceholderIn {
+  from { opacity: 0; transform: translateY(5px); filter: blur(3px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+@keyframes rareSpin {
+  to { transform: rotate(360deg); }
+}
+@keyframes rareCaretPulse {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 0.25; }
+}
+
+@media (max-width: 560px) {
+  .rare-theme-grid {
+    gap: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rare-counter-stack,
+  .rare-gh-cell,
+  .rare-gh-toggle svg {
+    transition: none !important;
+  }
+  .rare-gh-tip,
+  .rare-gh-tray-list,
+  .rare-prompt-ph,
+  .rare-prompt-lib-pop,
+  .rare-prompt-ring,
+  .rare-stream-caret,
+  .rare-stream-actions {
+    animation: none !important;
+  }
+}

@@ -20,10 +20,38 @@ type ToastItem = Required<Pick<ToastPayload, "id" | "message" | "tone" | "durati
 
 const EVENT_NAME = "kymavo:toast";
 
-/** Trigger a global white RareUI toast from any console page. */
+/** Trigger a global RareUI upper-screen toast from any console page. */
 export function pushToast(payload: ToastPayload) {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent<ToastPayload>(EVENT_NAME, { detail: payload }));
+}
+
+function ToastTile({ tone }: { tone: ToastTone }) {
+  return (
+    <span className="rare-toast-tile" data-tone={tone} aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.75" strokeLinecap="round" strokeLinejoin="round">
+        {tone === "success" && <path className="rare-toast-glyph" d="M6 12.5l4 4 8-9" />}
+        {tone === "error" && (
+          <>
+            <path className="rare-toast-glyph" d="M7.5 7.5l9 9" />
+            <path className="rare-toast-glyph" d="M16.5 7.5l-9 9" />
+          </>
+        )}
+        {tone === "warn" && (
+          <>
+            <path className="rare-toast-glyph" d="M12 6v7" />
+            <circle cx="12" cy="18" r="1.5" fill="currentColor" stroke="none" />
+          </>
+        )}
+        {tone === "info" && (
+          <>
+            <circle cx="12" cy="6.5" r="1.5" fill="currentColor" stroke="none" />
+            <path className="rare-toast-glyph" d="M12 11v7" />
+          </>
+        )}
+      </svg>
+    </span>
+  );
 }
 
 export function ToastHost() {
@@ -72,11 +100,11 @@ export function ToastHost() {
   const dismiss = (id: string) => setItems((prev) => prev.filter((p) => p.id !== id));
 
   return (
-    <div className="rare-toast-stack" aria-live="polite">
+    <div className="rare-toast-stack" aria-live="polite" data-slot="toaster">
       {items.map((item) => (
-        <div key={item.id} role="status" className="rare-toast ops-toast" data-tone={item.tone}>
-          <i className="rare-toast-dot" aria-hidden="true" />
-          <span className="rare-toast-msg">{item.message}</span>
+        <div key={item.id} role="status" className="rare-toast ops-toast" data-tone={item.tone} data-slot="toast">
+          <ToastTile tone={item.tone} />
+          <span className="rare-toast-msg" data-slot="toast-title">{item.message}</span>
           {item.actionHref && item.actionLabel && (
             <a className="ops-toast-undo ops-toast-link" href={item.actionHref} onClick={() => dismiss(item.id)}>
               {item.actionLabel}
