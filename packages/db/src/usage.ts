@@ -10,6 +10,7 @@ export const PLANS = {
   business: { label: "Business", automations: 5, ai: 500, sms: 300, email: 300, http: 1000, upload: 500, minScheduleMinutes: 15 },
   business_plus: { label: "Business Plus", automations: 15, ai: 2000, sms: 1500, email: 1000, http: 5000, upload: 2000, minScheduleMinutes: 5 },
   concierge: { label: "Concierge", automations: 10, ai: 3000, sms: 500, email: 500, http: 2000, upload: 1000, minScheduleMinutes: 15 },
+  owner: { label: "Owner", automations: null, ai: null, sms: null, email: null, http: null, upload: null, minScheduleMinutes: null },
 } as const;
 export type Plan = keyof typeof PLANS;
 /** Files a hosted form takes a day when the operator has set no plan. Other kinds stay unlimited without a plan. */

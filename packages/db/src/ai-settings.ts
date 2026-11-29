@@ -32,7 +32,7 @@ export const PRESETS = {
 export type Preset = keyof typeof PRESETS;
 
 /** Only these plans may bring their own AI key (decision 0156). Everyone else uses the shared model. */
-export const canUseOwnAiKey = (plan: string | null | undefined) => plan === "business" || plan === "business_plus" || plan === "concierge";
+export const canUseOwnAiKey = (plan: string | null | undefined) => plan === "business" || plan === "business_plus" || plan === "concierge" || plan === "owner";
 /** Thrown when a workspace on a lower plan tries to save a hosted provider. The API maps it to HTTP 403. */
 export class OwnKeyNotAllowedError extends Error {
   constructor() {

@@ -48,8 +48,9 @@ export type Worker = Awaited<ReturnType<typeof startWorker>>;
 async function tooSoon(db: Db, workflowId: string) {
   const [wf] = await db.select({ userId: workflows.userId }).from(workflows).where(eq(workflows.id, workflowId));
   const { plan } = wf ? await planOf(db, wf.userId) : { plan: null };
-  if (!plan) return false;
-  const since = sql`now() - make_interval(secs => ${PLANS[plan].minScheduleMinutes * 60 - 30})`;
+  const minMinutes = plan ? PLANS[plan].minScheduleMinutes : null;
+  if (minMinutes === null) return false;
+  const since = sql`now() - make_interval(secs => ${minMinutes * 60 - 30})`;
   const recent = await db
     .select({ id: runs.id })
     .from(runs)

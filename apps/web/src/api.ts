@@ -75,12 +75,12 @@ export type Run = RunSummary & { steps: StepRun[] };
 export const FINISHED = new Set(["succeeded", "failed", "cancelled"]);
 
 export type Meter = { used: number; limit: number | null; resetsOn: string };
-export type Plan = "preview" | "pilot" | "business" | "business_plus" | "concierge";
+export type Plan = "preview" | "pilot" | "business" | "business_plus" | "concierge" | "owner";
 /** GET /usage (owners and operators): the plan, what this workspace has used, and when each count resets. plan null means no limits. */
 export type Usage = {
   plan: Plan | null;
   label: string | null;
-  limits: Record<string, number> | null;
+  limits: Record<string, string | number | null> | null;
   ai: Meter;
   sms?: Meter;
   email: Meter;

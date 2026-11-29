@@ -463,6 +463,13 @@
       "when": 1795834424394,
       "tag": "0065_admin_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1795967908396,
+      "tag": "0066_owner_plan",
+      "breakpoints": true
     }
   ]
 }

@@ -38,7 +38,7 @@ afterAll(async () => {
   await pool?.end();
 });
 
-async function owner(opts: { plan?: "preview" | "pilot" | "business" | "concierge" | null } = {}) {
+async function owner(opts: { plan?: "preview" | "pilot" | "business" | "concierge" | "owner" | null } = {}) {
   const email = `ready${++seq}@test.local`;
   const agent = request.agent(server);
   await agent.post("/auth/register").send({ email, password: "correct horse battery" }).expect(201);
@@ -226,5 +226,18 @@ describe("server-side readiness service (G1)", () => {
       definition: { trigger: { type: "manual", config: {} }, steps: [{ id: "w", type: "delay", config: { seconds: 1 } }], edges: [] },
     });
     await b.agent.get(`/workflows/${wf.id}/readiness`).expect(404);
+  });
+
+  it("allows unlimited automations and 1-minute schedules on the owner plan", async () => {
+    const o = await owner({ plan: "owner" });
+    const everyMinute = {
+      trigger: { type: "schedule", config: { cron: "* * * * *", timezone: "Asia/Manila" } },
+      steps: [{ id: "w", type: "delay", config: { seconds: 1 } }],
+      edges: [],
+    };
+    const wf = (await o.agent.post("/workflows").send({ name: "Every minute", slug: `min-${seq}` }).expect(201)).body as { id: string };
+    const report = (await o.agent.post("/workflows/readiness").send({ definition: everyMinute, workflowId: wf.id }).expect(200)).body as ReadinessReport;
+    expect(report.blockers).toEqual([]);
+    await o.agent.post(`/workflows/${wf.id}/versions`).send({ definition: everyMinute, publish: true }).expect(201);
   });
 });

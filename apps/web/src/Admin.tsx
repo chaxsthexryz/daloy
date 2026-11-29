@@ -23,7 +23,7 @@ export type Overview = {
 };
 type AdminRun = { id: string; email: string; workflow: string; version: number; state: string; test: boolean; live: boolean; createdAt: string; finishedAt: string | null; hasError: boolean; steps: Record<string, number> };
 
-const PLANS = ["preview", "pilot", "business", "business_plus", "concierge"];
+const PLANS = ["preview", "pilot", "business", "business_plus", "concierge", "owner"];
 const STATES = ["pending", "running", "waiting", "needs_review", "succeeded", "failed", "cancelled"];
 const TAB_LABELS: Record<AdminTab, string> = { overview: "Overview", workspaces: "Workspaces", runs: "Runs", ai: "AI models", feedback: "Feedback", audit: "Audit log" };
 const TAB_LEADS: Record<AdminTab, string> = {

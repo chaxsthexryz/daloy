@@ -188,6 +188,23 @@ describe("usage", () => {
       automations: { live: 0, limit: 10 },
       minScheduleMinutes: 15,
     });
+
+    const ownerUser = await newUser("owner", "2026-10-20");
+    await claimUsage(db, ownerUser, "ai", { n: 10_000, now: noon });
+    await claimUsage(db, ownerUser, "sms", { n: 10_000, now: noon });
+    await claimUsage(db, ownerUser, "upload", { n: 10_000, now: noon });
+    expect(await usageSummary(db, ownerUser, noon)).toMatchObject({
+      plan: "owner",
+      label: "Owner",
+      limits: PLANS.owner,
+      ai: { used: 10_000, limit: null, resetsOn: "2026-11-20" },
+      sms: { used: 10_000, limit: null, resetsOn: "2026-11-20" },
+      email: { used: 0, limit: null },
+      http: { used: 0, limit: null },
+      upload: { used: 10_000, limit: null },
+      automations: { live: 0, limit: null },
+      minScheduleMinutes: null,
+    });
   });
 
   it("enforces monthly sms limits per plan and allows unlimited sms when plan is null", async () => {

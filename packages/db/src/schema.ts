@@ -36,7 +36,7 @@ export const users = pgTable("users", {
   displayName: text("display_name"),
 }, (t) => [
   check("users_ai_thinking", sql`${t.aiThinking} is null or ${t.aiThinking} in ('off', 'low', 'medium', 'high')`),
-  check("users_plan", sql`${t.plan} in ('preview', 'pilot', 'business', 'business_plus', 'concierge')`),
+  check("users_plan", sql`${t.plan} in ('preview', 'pilot', 'business', 'business_plus', 'concierge', 'owner')`),
   check("users_language", sql`${t.language} in ('en', 'tl')`),
   check("users_conversation_retention", sql`${t.conversationRetentionDays} between 1 and 3650`),
   check("users_staff_quiet", sql`${t.staffQuietHours} between 1 and 168`),

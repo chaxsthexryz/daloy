@@ -375,7 +375,7 @@ export async function evaluateReadinessWithEnv(
   // 7. Plan limits (schedule frequency and live automation cap)
   if (env.planKey) {
     const plan = PLANS[env.planKey];
-    if (def.trigger.type === "schedule" && fastestGapMinutes(def.trigger.config.cron) < plan.minScheduleMinutes) {
+    if (def.trigger.type === "schedule" && plan.minScheduleMinutes !== null && fastestGapMinutes(def.trigger.config.cron) < plan.minScheduleMinutes) {
       push({
         id: "operator:schedule_plan",
         kind: "operator",
@@ -386,7 +386,7 @@ export async function evaluateReadinessWithEnv(
         fix: "#/settings",
       });
     }
-    if (env.liveWorkflowIds.size >= plan.automations && (!opts.workflowId || !env.liveWorkflowIds.has(opts.workflowId))) {
+    if (plan.automations !== null && env.liveWorkflowIds.size >= plan.automations && (!opts.workflowId || !env.liveWorkflowIds.has(opts.workflowId))) {
       push({
         id: "operator:automation_limit",
         kind: "operator",

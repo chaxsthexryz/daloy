@@ -12,7 +12,7 @@ let db: Db;
 let pool: Pool;
 const key = randomBytes(32);
 let seq = 0;
-const newUser = async (plan: "pilot" | "preview" | "business" | "business_plus" | "concierge" | null = "business") => (await db.insert(users).values({ email: `ai${++seq}@test.local`, passwordHash: "x", plan }).returning())[0]!.id;
+const newUser = async (plan: "pilot" | "preview" | "business" | "business_plus" | "concierge" | "owner" | null = "business") => (await db.insert(users).values({ email: `ai${++seq}@test.local`, passwordHash: "x", plan }).returning())[0]!.id;
 
 beforeAll(async () => {
   ({ db, pool } = await freshDatabase());
@@ -61,8 +61,8 @@ it("keeps the operator's key from a workspace without a plan, and leaves its own
   expect((await aiConnection(db, key, userId)).apiKey).toBe("env-key");
 });
 
-it("allows an own key only on Business, Business Plus and Concierge", () => {
-  for (const plan of ["business", "business_plus", "concierge"]) expect(canUseOwnAiKey(plan), plan).toBe(true);
+it("allows an own key only on Business, Business Plus, Concierge and Owner", () => {
+  for (const plan of ["business", "business_plus", "concierge", "owner"]) expect(canUseOwnAiKey(plan), plan).toBe(true);
   for (const plan of ["preview", "pilot", null, undefined, "unknown"]) expect(canUseOwnAiKey(plan), String(plan)).toBe(false);
 });
 
@@ -76,7 +76,7 @@ it("refuses a hosted choice on a lower plan but still saves the local one", asyn
     await saveAiSettings(db, key, userId, { preset: "local", model: "llama3.2" });
     expect(await readAiSettings(db, userId)).toMatchObject({ preset: "local" });
   }
-  for (const plan of ["business", "business_plus", "concierge"] as const) {
+  for (const plan of ["business", "business_plus", "concierge", "owner"] as const) {
     await saveAiSettings(db, key, await newUser(plan), { preset: "gemini", model: "gemini-3.8-flash", apiKey: "AIza-test" });
   }
 });
