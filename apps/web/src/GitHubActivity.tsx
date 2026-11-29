@@ -1,5 +1,5 @@
 import "./rare-ui.css";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { RunSummary } from "./api";
 import { useLanguage } from "./Language";
@@ -187,10 +187,8 @@ export function GitHubActivity({
   weeks?: number;
 }) {
   const { t, language } = useLanguage();
-  const uid = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState(() => ({ cols: Math.min(weeks, 26), cellSize: 16, gap: 4 }));
-  const [trayOpen, setTrayOpen] = useState(false);
   const [hovered, setHovered] = useState<{ day: ActivityDay; x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -211,11 +209,10 @@ export function GitHubActivity({
   const months = useMemo(() => monthLabels(visibleWeeks, language), [visibleWeeks, language]);
   const totalRuns = useMemo(() => calendar.reduce((sum, d) => sum + d.count, 0), [calendar]);
 
-  const previewRunners = running.slice(0, 3);
   const hasRunning = running.length > 0;
 
   return (
-    <div data-slot="github-activity" className={`rare-gh${hasRunning ? "" : " is-empty-tray"}`}>
+    <div data-slot="github-activity" className="rare-gh">
       <div className="rare-gh-summary">
         <span className="tnum">
           <strong>{totalRuns}</strong> {t("recent runs tracked")}
@@ -267,58 +264,11 @@ export function GitHubActivity({
 
       {hovered && <Tooltip day={hovered.day} x={hovered.x} y={hovered.y} locale={language} t={t} />}
 
-      {!hasRunning ? (
+      {!hasRunning && (
         <p className="hm-running-empty act-muted">
           {t("No automations are turned on yet.")}{" "}
           {owner && <a href="#/new">{t("Turn one on")}</a>}
         </p>
-      ) : (
-        <div className="rare-gh-tray" id={`${uid}-tray`} data-open={trayOpen ? "true" : "false"}>
-          <div className="rare-gh-tray-head">
-            <span className="rare-gh-tray-title">
-              {t("Running automations ({count})", { count: running.length })}
-            </span>
-            <div className="rare-gh-tray-right">
-              {!trayOpen && (
-                <span className="rare-gh-avatars" aria-hidden="true">
-                  {previewRunners.map((item) => (
-                    <span key={item.id} className="rare-gh-avatar" title={item.name}>
-                      {item.name.trim().charAt(0) || "A"}
-                    </span>
-                  ))}
-                </span>
-              )}
-              <button
-                type="button"
-                className="rare-gh-toggle"
-                aria-expanded={trayOpen}
-                aria-controls={`${uid}-tray`}
-                aria-label={trayOpen ? t("Hide running automations") : t("Show running automations")}
-                onClick={() => setTrayOpen((was) => !was)}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="m18 15-6-6-6 6" />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          {trayOpen && (
-            <ul className="rare-gh-tray-list" aria-label={t("Running automations")}>
-              {running.map((item) => (
-                <li key={item.id}>
-                  <a className="rare-gh-tray-row" href={`#/w/${item.id}`}>
-                    <span className="rare-gh-avatar" aria-hidden="true">
-                      {item.name.trim().charAt(0) || "A"}
-                    </span>
-                    <span className="rare-gh-tray-name">{item.name}</span>
-                    <span className="rare-gh-tray-count">{t("{count} today", { count: item.runsToday })}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
       )}
     </div>
   );

@@ -17,7 +17,7 @@ export function FormEmbed({ link }: { link: string }) {
 
   return (
     <>
-      <button type="button" onClick={() => void copy()}>{t("Copy embed code")}</button>
+      <button type="button" className="ops-button ops-panel-btn" onClick={() => void copy()}>{t("Copy embed code")}</button>
       {result === "copied" && <span role="status">{t("Embed code copied.")}</span>}
       {result === "manual" && (
         <label>{t("Copy this HTML into your website")}<textarea readOnly value={code} onFocus={(event) => event.target.select()} />

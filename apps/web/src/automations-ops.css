@@ -69,6 +69,8 @@ main.page.ops { max-width: none; width: 100%; margin: 0; padding: 0; background:
 .ops-button.dark:hover:not(:disabled) { background: var(--o-btn-bg); color: var(--o-btn-fg); opacity: 0.9; }
 .ops-button.danger { color: var(--o-red); border-color: var(--o-red); }
 .ops-open-btn { height: 30px; min-height: 30px; padding: 0 11px; border-radius: 7px; font-size: var(--text-xs, 13px); font-weight: 500; }
+.ops-clear-btn { height: 30px; min-height: 30px; padding: 0 11px; border-radius: 8px; }
+.ops-panel-btn { height: 30px; min-height: 30px; padding: 0 10px; border-radius: 7px; font-size: var(--text-xs, 13px); font-weight: 500; text-decoration: none; }
 .ops-link { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--o-accent); font: 600 var(--text-xs, 13px)/18px inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ops-link:hover:not(:disabled) { background: transparent; color: var(--o-accent); opacity: 0.85; }
 
@@ -339,10 +341,10 @@ main.page.ops { max-width: none; width: 100%; margin: 0; padding: 0; background:
 .panel-card li { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 20px; color: var(--o-ink); }
 .panel-card li b { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--o-accent); color: var(--o-on-accent); font-size: var(--text-xs, 13px); line-height: 14px; font-weight: 600; }
 .panel-card li:first-child b { background: var(--o-btn-bg); color: var(--o-btn-fg); }
-.panel-card > a { display: inline-block; margin-top: 10px; font-size: var(--text-xs, 13px); }
+.panel-card > a { display: inline-flex; margin-top: 10px; text-decoration: none; }
 .panel-runs { padding: 14px 15px; border: 1px solid var(--o-line); border-radius: 12px; background: var(--o-bg); }
-.panel-runs-head { display: flex; align-items: baseline; justify-content: space-between; }
-.panel-runs-head a { font-size: var(--text-xs, 13px); font-weight: 600; }
+.panel-runs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel-runs-head a.ops-panel-btn { text-decoration: none; }
 .panel-runs ul { margin: 8px 0 0; padding: 0; list-style: none; }
 .panel-runs li + li { border-top: 1px solid var(--o-line); }
 .panel-runs li a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 9px 0; color: var(--o-ink); font-size: var(--text-xs, 13px); line-height: 18px; font-weight: 400; text-decoration: none; }
@@ -357,14 +359,21 @@ main.page.ops { max-width: none; width: 100%; margin: 0; padding: 0; background:
 .panel-facts { display: flex; flex-direction: column; gap: 6px; margin: 0; font-size: var(--text-xs, 13px); line-height: 18px; }
 .panel-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .panel-facts dt { color: var(--o-muted); }
-.panel-facts dd { margin: 0; color: var(--o-ink); display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: flex-end; }
-.panel-facts .panel-form dd button { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--o-accent); font: 600 var(--text-xs, 13px)/18px inherit; text-decoration: underline; text-underline-offset: 3px; }
-.panel-facts .panel-form dd button:hover:not(:disabled) { background: transparent; }
+.panel-facts dd { margin: 0; color: var(--o-ink); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; justify-content: flex-end; }
 .panel-facts .panel-form dd label { display: block; flex-basis: 100%; }
 .panel-facts textarea { width: 100%; min-height: 90px; margin-top: 6px; }
 .ops-backdrop { display: none; }
 
 @media (min-width: 800px) {
+  main.page.ops:has(> .ops-layout) { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .ops-layout { flex: 1 1 0; min-height: 0; height: 100%; overflow: hidden; }
+  .ops-main { height: 100%; min-height: 0; overflow: hidden; }
+  .ops-body { flex: 1 1 0; min-height: 0; overflow: hidden; padding: 18px 24px 18px; }
+  .ops-card { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .ops-toolbar { flex: none; }
+  .ops-table-wrap { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: auto; }
+  .ops-table thead th { position: sticky; top: 0; z-index: 2; }
+  .ops-panel { height: 100%; min-height: 0; overflow-y: auto; }
   /* Hide the Last run column while the inspector is open so two-line titles never crowd neighbouring cells. */
   .ops-layout[data-panel="open"] .ops-table .c-last { display: none; }
 }

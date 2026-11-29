@@ -3,6 +3,7 @@ import { templatesForLanguage } from "@daloy/engine";
 import { useLanguage } from "./Language";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { api, type Workflow } from "./api";
+import { AiAuroraCanvas } from "./AiAuroraCanvas";
 import { AiPromptBox } from "./AiPromptBox";
 import { saveDraft } from "./AiDraft";
 import "./ai-workspace.css";
@@ -344,13 +345,13 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
         empty={empty && phase !== "error"}
         starters={STARTERS}
         placeholders={
-          draft
-            ? [t("What should change?")]
-            : [
+          empty
+            ? [
                 t("When someone fills my form, email them a thank-you."),
                 t("When a customer orders, email me the order and remind me the next day."),
                 t("Every Monday at 9, email my client a summary of last week's requests."),
               ]
+            : []
         }
         inputRef={box}
         extraActions={
@@ -408,6 +409,7 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
 
   return (
     <Wrap className={`page creation-page creation-chat${embedded ? " is-embedded" : ""}${empty && phase !== "error" && !showReview ? " is-stage" : ""}`}>
+      <AiAuroraCanvas />
       {topbar}
 
       {showReview && draft && plan ? (

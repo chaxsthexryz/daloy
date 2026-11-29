@@ -275,6 +275,21 @@ export function HomePage({
   const total7dRuns = trend.reduce((sum, d) => sum + d.total, 0);
   const automationsHref = owner ? "#/automations" : "#/activity";
   const problemsHref = owner ? "#/automations" : "#/inbox";
+  const todayKey = localDayKey(new Date());
+  const todayRuns = recent.filter((r) => {
+    const dt = new Date(r.createdAt);
+    return !Number.isNaN(dt.getTime()) && localDayKey(dt) === todayKey;
+  });
+  const recentPopRuns = (todayRuns.length > 0 ? todayRuns : recent).slice(0, 5);
+  const liveRunners = (data?.running ?? []).slice(0, 5);
+  const needsRows = data
+    ? [
+        { label: t("Conversations"), count: data.needsYou.conversations },
+        { label: t("Receipts"), count: data.needsYou.receipts },
+        { label: t("Approvals"), count: data.needsYou.approvals },
+        { label: t("Runs"), count: data.needsYou.runs },
+      ]
+    : [];
 
   // Compute Health Donut segments (circumference = 2 * pi * 54 = 339.29).
   const C = 339.29;
@@ -330,7 +345,7 @@ export function HomePage({
         ) : (
           <>
             <div className="hm-kpi-grid">
-              <article className="hm-kpi-card motion-stagger-row" style={{ "--i": 0 } as CSSProperties}>
+              <article className="hm-kpi-card motion-stagger-row" style={{ "--i": 0 } as CSSProperties} tabIndex={0} data-kpi="live">
                 <div className="hm-kpi-top">
                   <div className="hm-kpi-meta">
                     <span className="hm-kpi-label">
@@ -345,13 +360,32 @@ export function HomePage({
                   </div>
                   <span className="hm-kpi-ico"><HomeIcon name="zap" size={15} /></span>
                 </div>
-                <a className="hm-kpi-foot" href={automationsHref}>
-                  <span className="tnum">{t("{count} ran today", { count: runsTodayCount })}</span>
-                  <span aria-hidden="true">→</span>
-                </a>
+                <div className="hm-kpi-popover" role="region" aria-label={t("Live automations")}>
+                  <div className="hm-kpi-pop-head">
+                    <strong>{t("Live automations")}</strong>
+                    <span className={`pill ${data.running.length > 0 ? "ok" : "neutral"} tnum`}>{data.running.length}</span>
+                  </div>
+                  {liveRunners.length === 0 ? (
+                    <p className="hm-kpi-pop-empty">{t("No automations are turned on yet.")}</p>
+                  ) : (
+                    <ul className="hm-kpi-pop-list">
+                      {liveRunners.map((item) => (
+                        <li key={item.id}>
+                          <a className="hm-kpi-pop-row" href={`#/w/${item.id}`}>
+                            <span className="hm-kpi-pop-name">{item.name}</span>
+                            <span className="hm-kpi-pop-meta tnum">{t("{count} today", { count: item.runsToday })}</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="hm-kpi-pop-foot">
+                    <a className="act-button hm-kpi-pop-btn" href={automationsHref}>{t("All automations")}</a>
+                  </div>
+                </div>
               </article>
 
-              <article className="hm-kpi-card motion-stagger-row" style={{ "--i": 1 } as CSSProperties}>
+              <article className="hm-kpi-card motion-stagger-row" style={{ "--i": 1 } as CSSProperties} tabIndex={0} data-kpi="runs">
                 <div className="hm-kpi-top">
                   <div className="hm-kpi-meta">
                     <span className="hm-kpi-label">{t("Runs today")}</span>
@@ -362,13 +396,33 @@ export function HomePage({
                   </div>
                   <span className="hm-kpi-ico"><HomeIcon name="activity" size={15} /></span>
                 </div>
-                <a className="hm-kpi-foot" href={automationsHref}>
-                  <span>{t("Last 7 days activity")}</span>
-                  <span aria-hidden="true">→</span>
-                </a>
+                <div className="hm-kpi-popover" role="region" aria-label={t("Runs today")}>
+                  <div className="hm-kpi-pop-head">
+                    <strong>{t("Runs today")}</strong>
+                    <span className="pill neutral tnum">{t("{count} in 7d", { count: total7dRuns })}</span>
+                  </div>
+                  {recentPopRuns.length === 0 ? (
+                    <p className="hm-kpi-pop-empty">{t("No runs yet today.")}</p>
+                  ) : (
+                    <ul className="hm-kpi-pop-list">
+                      {recentPopRuns.map((r) => (
+                        <li key={r.id}>
+                          <a className="hm-kpi-pop-row" href={`#/runs/${r.id}`}>
+                            <span className="hm-kpi-pop-name">{r.workflowName}</span>
+                            <span className="hm-kpi-pop-meta">{startedAt(r.createdAt, Date.now(), language)}</span>
+                            <StatePill run={r} />
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="hm-kpi-pop-foot">
+                    <a className="act-button hm-kpi-pop-btn" href={automationsHref}>{t("View activity")}</a>
+                  </div>
+                </div>
               </article>
 
-              <article className="hm-kpi-card motion-stagger-row" style={{ "--i": 2 } as CSSProperties}>
+              <article className="hm-kpi-card motion-stagger-row" style={{ "--i": 2 } as CSSProperties} tabIndex={0} data-kpi="needs">
                 <div className="hm-kpi-top">
                   <div className="hm-kpi-meta">
                     <h2 className="hm-kpi-label">{t("Needs you")}</h2>
@@ -383,13 +437,30 @@ export function HomePage({
                   </div>
                   <span className="hm-kpi-ico"><HomeIcon name="inbox" size={15} /></span>
                 </div>
-                <a className="hm-kpi-foot" href="#/inbox">
-                  <span>{data.needsYou.total > 0 ? t("{count} waiting on staff", { count: data.needsYou.total }) : t("All caught up")}</span>
-                  <span aria-hidden="true">→</span>
-                </a>
+                <div className="hm-kpi-popover" role="region" aria-label={t("Needs you")}>
+                  <div className="hm-kpi-pop-head">
+                    <strong>{t("Needs you")}</strong>
+                    <span className={`pill ${data.needsYou.total > 0 ? "warn" : "ok"} tnum`}>{data.needsYou.total}</span>
+                  </div>
+                  {data.needsYou.total === 0 ? (
+                    <p className="hm-kpi-pop-empty">{t("All caught up")}</p>
+                  ) : (
+                    <ul className="hm-kpi-pop-list">
+                      {needsRows.map((row) => (
+                        <li key={row.label} className="hm-kpi-pop-stat">
+                          <span className="hm-kpi-pop-name">{row.label}</span>
+                          <strong className="tnum">{row.count}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="hm-kpi-pop-foot">
+                    <a className="act-button hm-kpi-pop-btn" href="#/inbox">{t("Open Inbox")}</a>
+                  </div>
+                </div>
               </article>
 
-              <article className="hm-kpi-card motion-stagger-row" style={{ "--i": 3 } as CSSProperties}>
+              <article className="hm-kpi-card motion-stagger-row" style={{ "--i": 3 } as CSSProperties} tabIndex={0} data-kpi="success">
                 <div className="hm-kpi-top">
                   <div className="hm-kpi-meta">
                     <span className="hm-kpi-label">{t("Success, 7 days")}</span>
@@ -406,14 +477,47 @@ export function HomePage({
                   </div>
                   <span className="hm-kpi-ico"><HomeIcon name="checkCircle" size={15} /></span>
                 </div>
-                <a className="hm-kpi-foot" href={problemsHref}>
-                  <span className="tnum">
-                    {health.total > 0
-                      ? t("{ok} succeeded · {failed} failed", { ok: health.ok, failed: health.failed })
-                      : t("No problems right now")}
-                  </span>
-                  <span aria-hidden="true">→</span>
-                </a>
+                <div className="hm-kpi-popover" role="region" aria-label={t("Success, 7 days")}>
+                  <div className="hm-kpi-pop-head">
+                    <strong>{t("Success, 7 days")}</strong>
+                    <span className={`pill ${data.problems.length > 0 ? "bad" : "ok"} tnum`}>{health.pct}%</span>
+                  </div>
+                  <div className="hm-kpi-pop-bar" aria-hidden="true">
+                    <i style={{ width: `${health.total > 0 ? (health.ok / health.total) * 100 : data.problems.length === 0 ? 100 : 0}%`, background: "var(--ok)" }} />
+                    <i style={{ width: `${health.total > 0 ? (health.waiting / health.total) * 100 : 0}%`, background: "var(--warn-dot)" }} />
+                    <i style={{ width: `${health.total > 0 ? (health.failed / health.total) * 100 : data.problems.length > 0 ? 100 : 0}%`, background: "var(--bad)" }} />
+                  </div>
+                  <ul className="hm-kpi-pop-list">
+                    <li className="hm-kpi-pop-stat">
+                      <span className="hm-kpi-pop-name">{t("Succeeded")}</span>
+                      <strong className="tnum">{health.ok}</strong>
+                    </li>
+                    <li className="hm-kpi-pop-stat">
+                      <span className="hm-kpi-pop-name">{t("Waiting")}</span>
+                      <strong className="tnum">{health.waiting}</strong>
+                    </li>
+                    <li className="hm-kpi-pop-stat">
+                      <span className="hm-kpi-pop-name">{t("Failed")}</span>
+                      <strong className="tnum">{health.failed}</strong>
+                    </li>
+                  </ul>
+                  {data.problems.length === 0 ? (
+                    <p className="hm-kpi-pop-empty">{t("No problems right now")}</p>
+                  ) : (
+                    <ul className="hm-kpi-pop-list">
+                      {data.problems.slice(0, 2).map((p) => (
+                        <li key={p.id}>
+                          <a className="hm-kpi-pop-row" href={p.href}>
+                            <span className="hm-kpi-pop-name">{p.title}</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="hm-kpi-pop-foot">
+                    <a className="act-button hm-kpi-pop-btn" href={problemsHref}>{t("View details")}</a>
+                  </div>
+                </div>
               </article>
             </div>
 

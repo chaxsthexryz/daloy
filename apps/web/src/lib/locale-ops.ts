@@ -195,4 +195,12 @@ export const opsTranslations: Record<string, string> = {
   "Helpful": "Nakakatulong",
   "Not helpful": "Hindi nakakatulong",
   "Back to My requests": "Balik sa Aking mga request",
+  "View activity": "Tingnan ang aktibidad",
+  "Open Inbox": "Buksan ang Inbox",
+  "View details": "Tingnan ang detalye",
+  "Conversations": "Mga usapan",
+  "Receipts": "Mga resibo",
+  "Approvals": "Mga approval",
+  "Runs": "Mga takbo",
+  "No runs yet today.": "Wala pang takbo ngayong araw.",
 };

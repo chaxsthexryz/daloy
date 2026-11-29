@@ -5,6 +5,7 @@ import { markText, stepEntry, templatesForLanguage, triggerEntry, type BusinessC
 import { api, ApiError, type Workflow } from "./api";
 import { AppMark } from "./AppMark";
 import { useLanguage } from "./Language";
+import { LiquidBlueCanvas } from "./LiquidBlueCanvas";
 import { initials, type OnboardingState } from "./lib/onboarding";
 import { pushToast } from "./Toast";
 import type { User } from "./Team";
@@ -19,6 +20,7 @@ const ROLE_STORAGE_KEY = "kymavo:onboarding-role";
 const ROLE_CARDS: {
   id: OnboardingRole;
   title: string;
+  shortTag: string;
   note: string;
   badge: string;
   primary: BusinessCategory;
@@ -27,6 +29,7 @@ const ROLE_CARDS: {
   {
     id: "personal",
     title: "Personal user",
+    shortTag: "Personal",
     note: "Daily reminders, personal receipts, email summaries, and Telegram helpers.",
     badge: "Personal workspace",
     primary: "other",
@@ -35,6 +38,7 @@ const ROLE_CARDS: {
   {
     id: "freelancer",
     title: "Freelancer",
+    shortTag: "Freelancer",
     note: "Client leads, quotes and deposits, client onboarding, and meeting prep.",
     badge: "Freelancer studio",
     primary: "professional_services",
@@ -43,6 +47,7 @@ const ROLE_CARDS: {
   {
     id: "business",
     title: "Business owner",
+    shortTag: "Business",
     note: "Orders, bookings, GCash or QR Ph receipt checks, and customer inquiries.",
     badge: "Business workspace",
     primary: "online_retail",
@@ -494,13 +499,17 @@ export function OnboardingPage({ user }: { user?: User }) {
         </div>
       </section>
 
-      {/* RIGHT 50%: Grayish Cropped Monogram Nodes (Step 1) -> Moving Cobalt Sky Identity Card (Step 2 & 3) */}
+      {/* RIGHT 50%: Grayish Cropped Monogram Nodes (Step 1) -> Moving Cobalt Sky (Step 2) -> Liquid Silk Blue Waves (Step 3) */}
       <section className="ob-right" aria-label={t("Workspace visual preview")}>
         <div className="ob-stage">
           <div className="ob-stage-layer ob-stage-monogram" data-active={step === 1 || undefined}>
             <VectorMonogram letter={monogramChar} />
           </div>
-          <div className="ob-stage-layer ob-stage-sky is-sky" data-active={step >= 2 || undefined}>
+          <div className="ob-stage-layer ob-stage-sky is-sky" data-active={step === 2 || undefined} />
+          <div className="ob-stage-layer ob-stage-liquid" data-active={step === 3 || undefined}>
+            {step === 3 && <LiquidBlueCanvas />}
+          </div>
+          <div className="ob-stage-layer ob-identity-layer" data-active={step >= 2 || undefined}>
             <div className="ob-identity-preview">
               <div className="ob-identity-card">
                 <div className="ob-id-row">
@@ -512,10 +521,14 @@ export function OnboardingPage({ user }: { user?: User }) {
                     <div className="ob-id-sub">{t(selectedRoleCard.badge)}</div>
                   </div>
                 </div>
-                <div className="ob-id-tags">
-                  {recommended.map((item) => (
-                    <span key={item.slug} className="ob-id-tag">+ {t(item.name)}</span>
-                  ))}
+                {(role !== null || step === 3) && (
+                  <div className="ob-id-tags">
+                    <span className="ob-id-tag">{t(selectedRoleCard.shortTag)}</span>
+                  </div>
+                )}
+                <div className="ob-id-actions" aria-hidden="true">
+                  <span className="ob-id-btn is-primary">{t("New automation")}</span>
+                  <span className="ob-id-btn">{t("Build with AI")}</span>
                 </div>
               </div>
             </div>

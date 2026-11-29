@@ -82,9 +82,6 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  padding-bottom: 58px;
-}
-.rare-gh.is-empty-tray {
   padding-bottom: 0;
 }
 .rare-gh-summary {
@@ -210,131 +207,6 @@
   white-space: nowrap;
   box-shadow: var(--shadow-overlay);
   animation: rareFadePop 140ms var(--ease, ease) both;
-}
-
-.rare-gh-tray {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--a-line, var(--border-soft));
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--a-canvas, var(--sunken)) 88%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  overflow: hidden;
-  transition: border-color 140ms var(--ease, ease), box-shadow 200ms var(--ease, ease);
-}
-.rare-gh-tray[data-open="true"] {
-  top: 0;
-  z-index: 5;
-  background: color-mix(in srgb, var(--a-bg, var(--surface)) 95%, transparent);
-  box-shadow: var(--shadow-overlay);
-}
-.rare-gh-tray-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 9px 12px;
-  min-height: 44px;
-}
-.rare-gh-tray-title {
-  font-size: var(--text-xs, 13px);
-  font-weight: 500;
-  color: var(--a-ink, var(--text));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rare-gh-tray-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex: none;
-}
-.rare-gh-avatars {
-  display: inline-flex;
-  align-items: center;
-}
-.rare-gh-avatar {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
-  background: var(--a-select, var(--accent-tint));
-  color: var(--a-accent, var(--accent));
-  border: 2px solid var(--a-bg, var(--surface));
-  font-size: var(--text-xs, 13px);
-  font-weight: 600;
-  text-transform: uppercase;
-  margin-left: -7px;
-}
-.rare-gh-avatar:first-child { margin-left: 0; }
-.rare-gh-toggle {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
-  padding: 0;
-  border: 1px solid var(--a-line, var(--border-soft));
-  border-radius: 999px;
-  background: var(--a-bg, var(--surface));
-  color: var(--a-muted, var(--muted));
-  cursor: pointer;
-  transition: color 140ms var(--ease, ease), border-color 140ms var(--ease, ease);
-}
-.rare-gh-toggle:hover {
-  color: var(--a-ink, var(--text));
-  border-color: var(--a-field, var(--border));
-}
-.rare-gh-toggle svg {
-  transition: transform 240ms var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1));
-}
-.rare-gh-tray[data-open="true"] .rare-gh-toggle svg {
-  transform: rotate(180deg);
-}
-.rare-gh-tray-list {
-  list-style: none;
-  margin: 0;
-  padding: 4px 8px 10px;
-  overflow: auto;
-  display: grid;
-  gap: 2px;
-  border-top: 1px solid var(--a-line, var(--border-soft));
-  animation: rareTrayIn 220ms var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
-}
-.rare-gh-tray-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 8px;
-  border-radius: 9px;
-  color: var(--a-ink, var(--text));
-  text-decoration: none;
-  font-size: var(--text-xs, 13px);
-  transition: background-color 120ms var(--ease, ease);
-}
-.rare-gh-tray-row:hover {
-  background: var(--a-canvas, var(--sunken));
-  text-decoration: none;
-}
-.rare-gh-tray-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 500;
-}
-.rare-gh-tray-count {
-  color: var(--a-muted, var(--muted));
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
 }
 
 /* 3. RareUI Theme Selector (4:3 miniature preview cards) */
@@ -843,10 +715,6 @@
   from { opacity: 0; transform: translateY(3px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-@keyframes rareTrayIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
 @keyframes rarePlaceholderIn {
   from { opacity: 0; transform: translateY(5px); filter: blur(3px); }
   to { opacity: 1; transform: translateY(0); filter: blur(0); }
@@ -867,12 +735,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .rare-counter-stack,
-  .rare-gh-cell,
-  .rare-gh-toggle svg {
+  .rare-gh-cell {
     transition: none !important;
   }
   .rare-gh-tip,
-  .rare-gh-tray-list,
   .rare-prompt-ph,
   .rare-prompt-lib-pop,
   .rare-prompt-ring,

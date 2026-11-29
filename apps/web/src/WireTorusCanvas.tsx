@@ -4,27 +4,63 @@ const MAJOR_SEGMENTS = 28;
 const MINOR_SEGMENTS = 14;
 const MAJOR_RADIUS = 1.0;
 const MINOR_RADIUS = 0.44;
-const CAMERA_Z = 3.2;
 const FOV = 2.4;
+const TRANSITION_MS = 1800;
 
 type Point3D = { x: number; y: number; z: number };
 type Quad = { p: [number, number, number, number]; avgZ: number };
+type CameraPreset = {
+  name: string;
+  cx: number;
+  cy: number;
+  scale: number;
+  rx: number;
+  rz: number;
+  camZ: number;
+  close: boolean;
+};
+
+const CAMERA_PRESETS: readonly CameraPreset[] = [
+  { name: "hero", cx: 0.56, cy: 0.50, scale: 0.72, rx: 0.82, rz: -0.22, camZ: 3.05, close: false },
+  { name: "close-rim", cx: 0.66, cy: 0.46, scale: 1.08, rx: 0.94, rz: -0.34, camZ: 2.38, close: true },
+  { name: "low-sweep", cx: 0.58, cy: 0.54, scale: 0.78, rx: 1.08, rz: 0.14, camZ: 2.95, close: false },
+  { name: "close-tunnel", cx: 0.62, cy: 0.52, scale: 1.14, rx: 0.62, rz: 0.24, camZ: 2.28, close: true },
+  { name: "side-glide", cx: 0.64, cy: 0.48, scale: 0.82, rx: 0.48, rz: -0.36, camZ: 2.86, close: false },
+  { name: "high-arch", cx: 0.54, cy: 0.56, scale: 1.04, rx: 1.18, rz: -0.14, camZ: 2.42, close: true },
+];
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function pickNextPreset(currentIndex: number): number {
+  const curClose = CAMERA_PRESETS[currentIndex]!.close;
+  const preferred = CAMERA_PRESETS.map((p, i) => ({ p, i })).filter(
+    (entry) => entry.i !== currentIndex && entry.p.close !== curClose,
+  );
+  const pool =
+    preferred.length > 0
+      ? preferred
+      : CAMERA_PRESETS.map((p, i) => ({ p, i })).filter((entry) => entry.i !== currentIndex);
+  return pool[Math.floor(Math.random() * pool.length)]!.i;
+}
 
 function rotatePoint(x: number, y: number, z: number, cosX: number, sinX: number, cosY: number, sinY: number, cosZ: number, sinZ: number): Point3D {
-  // Y rotation
   const x1 = x * cosY + z * sinY;
   const z1 = -x * sinY + z * cosY;
-  // X rotation
   const y2 = y * cosX - z1 * sinX;
   const z2 = y * sinX + z1 * cosX;
-  // Z rotation
   const x3 = x1 * cosZ - y2 * sinZ;
   const y3 = x1 * sinZ + y2 * cosZ;
   return { x: x3, y: y3, z: z2 };
 }
 
 /**
- * Full-bleed 3D faceted blue wireframe torus over a pure black canvas.
+ * Full-bleed 3D faceted blue wireframe torus over a pure black canvas with organic random camera & close-up transitions.
  */
 export function WireTorusCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -58,11 +94,12 @@ export function WireTorusCanvas() {
       const uNext = (u + 1) % MAJOR_SEGMENTS;
       for (let v = 0; v < MINOR_SEGMENTS; v++) {
         const vNext = (v + 1) % MINOR_SEGMENTS;
-        const a = u * MINOR_SEGMENTS + v;
-        const b = uNext * MINOR_SEGMENTS + v;
-        const c = uNext * MINOR_SEGMENTS + vNext;
-        const d = u * MINOR_SEGMENTS + vNext;
-        indices.push([a, b, c, d]);
+        indices.push([
+          u * MINOR_SEGMENTS + v,
+          uNext * MINOR_SEGMENTS + v,
+          uNext * MINOR_SEGMENTS + vNext,
+          u * MINOR_SEGMENTS + vNext,
+        ]);
       }
     }
 
@@ -84,15 +121,15 @@ export function WireTorusCanvas() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
-    const drawFrame = (elapsedMs: number) => {
+    const drawWithCamera = (elapsedMs: number, cam: { cx: number; cy: number; scale: number; rx: number; rz: number; camZ: number }) => {
       if (width <= 0 || height <= 0) syncSize();
 
       ctx.fillStyle = "#000000";
       ctx.fillRect(0, 0, width, height);
 
       const ry = elapsedMs * 0.00028;
-      const rx = 0.68 + Math.sin(elapsedMs * 0.00018) * 0.16;
-      const rz = -0.28;
+      const rx = cam.rx + Math.sin(elapsedMs * 0.00018) * 0.08;
+      const rz = cam.rz;
 
       const cosX = Math.cos(rx);
       const sinX = Math.sin(rx);
@@ -101,9 +138,9 @@ export function WireTorusCanvas() {
       const cosZ = Math.cos(rz);
       const sinZ = Math.sin(rz);
 
-      const cx = width * 0.62;
-      const cy = height * 0.5;
-      const scale = Math.min(width, height) * 0.62;
+      const cx = width * cam.cx;
+      const cy = height * cam.cy;
+      const scale = Math.min(width, height) * cam.scale;
 
       const transformed: Point3D[] = new Array(vertices.length);
       const projX = new Float64Array(vertices.length);
@@ -114,7 +151,7 @@ export function WireTorusCanvas() {
         const v = vertices[i]!;
         const p = rotatePoint(v.x, v.y, v.z, cosX, sinX, cosY, sinY, cosZ, sinZ);
         transformed[i] = p;
-        const perspective = FOV / Math.max(0.4, CAMERA_Z - p.z);
+        const perspective = FOV / Math.max(0.45, cam.camZ - p.z);
         projX[i] = cx + p.x * perspective * scale;
         projY[i] = cy - p.y * perspective * scale;
         depthNorm[i] = Math.max(0, Math.min(1, (p.z + 1.45) / 2.9));
@@ -175,14 +212,15 @@ export function WireTorusCanvas() {
       }
     };
 
+    const hero = CAMERA_PRESETS[0]!;
     syncSize();
-    drawFrame(0);
+    drawWithCamera(0, hero);
 
     const observer =
       typeof ResizeObserver !== "undefined"
         ? new ResizeObserver(() => {
             syncSize();
-            if (reduced) drawFrame(0);
+            if (reduced) drawWithCamera(0, hero);
           })
         : null;
     observer?.observe(canvas);
@@ -192,10 +230,45 @@ export function WireTorusCanvas() {
       return () => observer?.disconnect();
     }
 
-    let raf = 0;
+    let fromIdx = 0;
+    let toIdx = 0;
+    let transitionStart = 0;
+    let transitioning = false;
     const t0 = performance.now();
+    let holdUntil = t0 + 2600 + Math.random() * 2200;
+
+    let raf = 0;
     const tick = (now: number) => {
-      drawFrame(now - t0);
+      if (!transitioning && now >= holdUntil) {
+        toIdx = pickNextPreset(fromIdx);
+        transitionStart = now;
+        transitioning = true;
+      }
+
+      let cam = CAMERA_PRESETS[fromIdx]!;
+      if (transitioning) {
+        const rawT = Math.min(1, (now - transitionStart) / TRANSITION_MS);
+        const k = easeInOutCubic(rawT);
+        const a = CAMERA_PRESETS[fromIdx]!;
+        const b = CAMERA_PRESETS[toIdx]!;
+        cam = {
+          name: b.name,
+          cx: lerp(a.cx, b.cx, k),
+          cy: lerp(a.cy, b.cy, k),
+          scale: lerp(a.scale, b.scale, k),
+          rx: lerp(a.rx, b.rx, k),
+          rz: lerp(a.rz, b.rz, k),
+          camZ: lerp(a.camZ, b.camZ, k),
+          close: b.close,
+        };
+        if (rawT >= 1) {
+          fromIdx = toIdx;
+          transitioning = false;
+          holdUntil = now + 2800 + Math.random() * 2800;
+        }
+      }
+
+      drawWithCamera(now - t0, cam);
       raf = window.requestAnimationFrame(tick);
     };
     raf = window.requestAnimationFrame(tick);

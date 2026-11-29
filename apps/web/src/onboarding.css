@@ -519,6 +519,40 @@
   transform: translateX(0) scale(1);
 }
 
+.ob-stage-liquid {
+  z-index: 2;
+  overflow: hidden;
+  background: #00061a;
+  transform: translateX(22px) scale(0.98);
+}
+
+.ob-stage-liquid[data-active] {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0) scale(1);
+}
+
+.lb-silk-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ob-identity-layer {
+  z-index: 3;
+  transform: translateX(22px) scale(0.98);
+}
+
+.ob-identity-layer[data-active] {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0) scale(1);
+}
+
 .ob-stage-sky::before,
 .ob-stage-sky::after {
   content: "";
@@ -698,6 +732,32 @@
   font-weight: 600;
 }
 
+.ob-id-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ob-id-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid #d1d5df;
+  background: #ffffff;
+  color: #111318;
+  font-size: var(--text-xs, 13px);
+  font-weight: 600;
+}
+
+.ob-id-btn.is-primary {
+  background: #2b50bf;
+  border-color: #2b50bf;
+  color: #ffffff;
+}
+
 /* Home / Automations inline setup banner */
 .ob-prompt {
   display: flex;
@@ -767,6 +827,7 @@
   .ob-stage,
   .ob-stage-layer,
   .ob-stage-sky,
+  .ob-stage-liquid,
   .ob-stage-sky::before,
   .ob-stage-sky::after,
   .ob-dot,

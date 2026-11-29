@@ -58,7 +58,7 @@ describe("RareUI components integration", () => {
       />,
     );
     expect(html).toContain('data-slot="github-activity"');
-    expect(html).toContain("Running automations (1)");
+    expect(html).not.toContain("Running automations");
   });
 
   it("renders ThemeSelector with accessible System, Light, and Dark radio inputs", () => {

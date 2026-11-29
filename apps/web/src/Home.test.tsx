@@ -97,25 +97,26 @@ describe("HomePage Console Blocks", () => {
     expect(html).toContain('href="#/ai"');
     expect(html).toContain(">Build with AI</a>");
 
-    // Four stretched-link KPI cards in .hm-kpi-grid
+    // Four KPI cards with hover/focus mini-windows and no blue footer links
     expect(html).toContain('class="hm-kpi-grid"');
-    const footLinks = [...html.matchAll(/<a[^>]*class="hm-kpi-foot"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
-    expect(footLinks).toEqual(["#/automations", "#/automations", "#/inbox", "#/automations"]);
+    expect(html).not.toContain("hm-kpi-foot");
+    const popBtns = [...html.matchAll(/<a[^>]*class="act-button hm-kpi-pop-btn"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+    expect(popBtns).toEqual(["#/automations", "#/automations", "#/inbox", "#/automations"]);
 
     // Real counts derived strictly from HomePayload
     expect(html).toContain("Live automations");
     expect(html).toContain("Runs today");
     expect(html).toContain("Needs you");
-    expect(html).toContain("4 waiting on staff");
+    expect(html).toContain("Open Inbox");
     expect(html).toContain("Success, 7 days");
-    expect(html).toContain("18 ran today");
+    expect(html).toContain("18 today");
     expect(html).toContain("REQ-2026-0412");
     expect(html).toContain("Resort inquiry reply");
     expect(html).toContain("Google Drive");
     expect(html).toContain("Token expired for Receipt archive");
     expect(html).toContain('data-slot="github-activity"');
     expect(html).toContain('data-slot="animated-counter"');
-    expect(html).toContain("Running automations (2)");
+    expect(html).not.toContain("Running automations (");
     expect(html).toContain('class="hm-donut-wrap"');
     expect(html).toContain("Connected apps");
     expect(html).toContain("Gmail");
@@ -173,13 +174,13 @@ describe("HomePage Console Blocks", () => {
     expect(html).not.toContain('class="hm-kpi-grid"');
   });
 
-  it("defines stretched-link hit area, focus-visible ring on KPI cards, 13px floor, and reduced-motion rules in home.css", () => {
+  it("defines KPI hover mini-windows, focus-visible ring, 13px floor, and reduced-motion rules in home.css", () => {
     const cssPath = fileURLToPath(new URL("./home.css", import.meta.url));
     const css = readFileSync(cssPath, "utf8");
 
     expect(css).toMatch(/\.hm-kpi-card\s*\{[^}]*position:\s*relative/);
-    expect(css).toMatch(/\.hm-kpi-foot::after\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0/);
-    expect(css).toMatch(/\.hm-kpi-card:has\(\.hm-kpi-foot:focus-visible\)\s*\{[^}]*outline:\s*2px\s+solid/);
+    expect(css).toMatch(/\.hm-kpi-popover\s*\{[^}]*position:\s*absolute/);
+    expect(css).toMatch(/\.hm-kpi-card:focus-visible\s*\{[^}]*outline:\s*2px\s+solid/);
     expect(css).toContain("prefers-reduced-motion: reduce");
     expect(css).not.toContain("--ease-snappy");
 

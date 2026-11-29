@@ -1,5 +1,7 @@
 /* Console Blocks Build with AI styling (inherits :root / [data-theme="dark"] tokens from styles.css). */
 .page.creation-chat {
+  position: relative;
+  overflow-x: hidden;
   --canvas: var(--bg, #fafafa);
   --border-field: var(--border, #d1d5df);
   background: var(--canvas);
@@ -9,6 +11,32 @@
   min-height: 100%;
   display: flex;
   flex-direction: column;
+}
+.lib:has(> .creation-chat) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.page.creation-chat.is-embedded {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 100%;
+}
+.ai-aurora-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+}
+.page.creation-chat > .ops-head,
+.page.creation-chat > .ai-stage,
+.page.creation-chat > .builder-split {
+  position: relative;
+  z-index: 1;
 }
 .page.creation-chat.is-stage {
   background: var(--canvas);

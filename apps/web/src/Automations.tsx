@@ -356,7 +356,7 @@ export function Automations({ user }: { user: User }) {
                         {trigger !== "any" && !triggerTypes.includes(trigger) && <option value={trigger}>{t(triggerLabel(trigger))}</option>}
                       </select>
                     </label>
-                    {filtered && <button type="button" className="ops-link" onClick={clear}>{t("Clear filters")}</button>}
+                    {filtered && <button type="button" className="ops-button ops-clear-btn" onClick={clear}>{t("Clear filters")}</button>}
                   </div>
                 </div>
 
@@ -592,14 +592,14 @@ function Panel({ w, owner, detail, entry, runs, review, now, sheet, closing, clo
           <ol>
             {plan.rows.slice(0, PANEL_STEPS).map((r, i) => <li key={r.step.id}><b aria-hidden="true">{i + 1}</b><span>{r.action}</span></li>)}
           </ol>
-          {plan.rows.length > PANEL_STEPS && <a href={`#/w/${w.id}`}>{t("{count} more steps", { count: plan.rows.length - PANEL_STEPS })}</a>}
+          {plan.rows.length > PANEL_STEPS && <a className="ops-button ops-panel-btn" href={`#/w/${w.id}`}>{t("{count} more steps", { count: plan.rows.length - PANEL_STEPS })}</a>}
         </section>
       )}
 
       <section className="panel-runs">
         <div className="panel-runs-head">
           <h3>{t("Recent runs")}</h3>
-          <a href={`#/w/${w.id}/runs`}>{t("View all")}</a>
+          <a className="ops-button ops-panel-btn" href={`#/w/${w.id}/runs`}>{t("View all")}</a>
         </div>
         {runs === undefined ? (
           <p className="ops-muted">…</p>
@@ -631,7 +631,7 @@ function Panel({ w, owner, detail, entry, runs, review, now, sheet, closing, clo
           <div className="panel-form">
             <dt>{t("Public form")}</dt>
             <dd>
-              <button type="button" className="ops-link" onClick={() => onCopy(w.id, w.formId!)}>{t("Copy form link")}</button>
+              <button type="button" className="ops-button ops-panel-btn" onClick={() => onCopy(w.id, w.formId!)}>{t("Copy form link")}</button>
               <FormEmbed link={`${location.origin}/forms/${w.formId}`} />
             </dd>
           </div>

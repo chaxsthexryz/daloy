@@ -104,6 +104,8 @@ export const onboardingTranslations: Record<string, string> = {
   "Personal workspace": "Personal na workspace",
   "Freelancer studio": "Freelancer studio",
   "Business workspace": "Business workspace",
+  "Personal": "Personal",
+  "Business": "Negosyo",
   "Could not create workflow draft.": "Hindi nagawa ang workflow draft.",
   "Tell us your name and role, and kymavo will match you with ready-to-run templates.": "Ilagay ang pangalan at role mo, at ihahanap ka ng kymavo ng handa nang mga template.",
 };
