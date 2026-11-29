@@ -66,13 +66,13 @@ type HttpInput = { method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; url: str
 type EmailInput = { to: string; subject: string; text: string; attachments?: unknown[] };
 type AiInput = { input: string };
 type ApprovalInput = { to?: string; approver?: string; subject: string; message: string; timeoutSeconds: number };
-type SheetsInput = { columns?: string[]; rows?: string[][]; header?: string[] };
+type SheetsInput = { tab?: string; columns?: string[]; rows?: string[][]; header?: string[] };
 type SlackInput = { text: string; chatId?: string };
 type SmsInput = { to: string; message: string; senderId?: string };
 type CalendarInput = { title: string; description: string };
 type MetaReplyInput = { recipientId: string; channel?: string; text: string; quickReplies?: Menu };
 type WhatsAppReplyInput = { mode?: "text" | "template"; to: string; text?: string; quickReplies?: Menu; templateName?: string; templateLanguage?: string; templateParams?: string[] };
-type RecordInput = { fields?: Record<string, string>; title?: string; name?: string; desc?: string };
+type RecordInput = { fields?: Record<string, string>; title?: string; name?: string; desc?: string; listName?: string };
 type DueInput = { reference: string; kind: "deposit" | "full" | "balance"; amount: string; total?: string; booking?: string; checkout: boolean; reviewer?: string; channel?: "sms" | "messenger"; to?: string; confirmedMessage?: string };
 type CallWorkflowInput = { workflowSlug: string; payload: Record<string, string> };
 
@@ -183,13 +183,14 @@ ${numberedMenu(menu)}` : text(body, ctx) };
       return { ...who, subject: text(subject, ctx), message: text(message, ctx), timeoutSeconds } satisfies ApprovalInput;
     }
     case "sheets": {
-      const { columns, rows, header } = step.config;
+      const { tab, columns, rows, header } = step.config;
       const resolvedHeader = header ? header.map((h) => text(h, ctx)) : undefined;
+      const resolvedTab = tab ? text(tab, ctx).trim() || undefined : undefined;
       if (rows === undefined) {
-        return { columns: columns!.map((c) => text(c, ctx)), ...(resolvedHeader ? { header: resolvedHeader } : {}) } satisfies SheetsInput;
+        return { ...(resolvedTab ? { tab: resolvedTab } : {}), columns: columns!.map((c) => text(c, ctx)), ...(resolvedHeader ? { header: resolvedHeader } : {}) } satisfies SheetsInput;
       }
       if (Array.isArray(rows)) {
-        return { rows: rows.map((r) => r.map((c) => text(c, ctx))), ...(resolvedHeader ? { header: resolvedHeader } : {}) } satisfies SheetsInput;
+        return { ...(resolvedTab ? { tab: resolvedTab } : {}), rows: rows.map((r) => r.map((c) => text(c, ctx))), ...(resolvedHeader ? { header: resolvedHeader } : {}) } satisfies SheetsInput;
       }
       const list = resolveTemplate(rows, ctx);
       if (list === undefined || list === null) {
@@ -213,7 +214,7 @@ ${numberedMenu(menu)}` : text(body, ctx) };
         }
         return item.map((v) => (v === undefined || v === null ? "" : typeof v === "string" ? v : typeof v === "object" ? JSON.stringify(v) : String(v)));
       });
-      return { rows: resolvedRows, ...(resolvedHeader ? { header: resolvedHeader } : {}) } satisfies SheetsInput;
+      return { ...(resolvedTab ? { tab: resolvedTab } : {}), rows: resolvedRows, ...(resolvedHeader ? { header: resolvedHeader } : {}) } satisfies SheetsInput;
     }
     case "drive":
       return {};
@@ -307,12 +308,13 @@ ${numberedMenu(menu)}` : text(body, ctx) };
     case "notion":
     case "trello": {
       // Field and property names are the owner's literals; only values are templates.
-      const c = step.config as { fields?: Record<string, string>; title?: string; name?: string; desc?: string };
+      const c = step.config as { fields?: Record<string, string>; title?: string; name?: string; desc?: string; listName?: string };
       return {
         ...(c.fields && { fields: Object.fromEntries(Object.entries(c.fields).map(([k, v]) => [k, text(v, ctx)])) }),
         ...(c.title !== undefined && { title: text(c.title, ctx) }),
         ...(c.name !== undefined && { name: text(c.name, ctx) }),
         ...(c.desc !== undefined && { desc: text(c.desc, ctx) }),
+        ...(c.listName !== undefined && { listName: text(c.listName, ctx).trim() }),
       } satisfies RecordInput;
     }
     case "booking": {
@@ -695,9 +697,14 @@ async function runStep(deps: FullDeps, step: Step, input: unknown, ctx: Expressi
       }
       const payload =
         step.type === "sheets"
-          ? (input as SheetsInput).rows
-            ? { rows: (input as SheetsInput).rows!, ...((input as SheetsInput).header ? { header: (input as SheetsInput).header } : {}) }
-            : { row: [reference, new Date().toISOString(), ...((input as SheetsInput).columns ?? [])], ...((input as SheetsInput).header ? { header: (input as SheetsInput).header } : {}) }
+          ? (() => {
+              const s = input as SheetsInput;
+              const tab = s.tab ? { tab: s.tab } : {};
+              if (s.rows) return { rows: s.rows, ...(s.header ? { header: s.header } : {}), ...tab };
+              // When an explicit header is declared, align columns 1-to-1 under A1, B1, C1... instead of shifting by [reference, timestamp].
+              if (s.header) return { row: s.columns ?? [], header: s.header, ...tab };
+              return { row: [reference, new Date().toISOString(), ...(s.columns ?? [])], ...tab };
+            })()
           : step.type === "outlook"
             ? { ...(input as EmailInput), to: checkRecipients((input as EmailInput).to).join(",") }
             : step.type === "airtable" || step.type === "notion" || step.type === "trello"

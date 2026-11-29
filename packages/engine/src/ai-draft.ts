@@ -25,7 +25,7 @@ const without = (schema: unknown, keys: readonly string[], full: boolean) => {
   return { ...(schema as object), properties };
 };
 const LEFT_OUT: Record<string, readonly string[]> = { ai: ["files"], email: ["menu"], outlook: ["menu"], meta_reply: ["quickReplies"], whatsapp_reply: ["quickReplies"] };
-const LOCAL_LEFT_OUT: Record<string, readonly string[]> = { email: ["attachments"], booking: ["mode", "checkIn", "nights", "timezone", "checkInTime", "checkOutTime", "conversation"], sheets: ["rows", "header"] };
+const LOCAL_LEFT_OUT: Record<string, readonly string[]> = { email: ["attachments"], booking: ["mode", "checkIn", "nights", "timezone", "checkInTime", "checkOutTime", "conversation"], sheets: ["rows", "header", "tab"] };
 
 /**
  * The part of the prompt that describes a definition: trigger, steps, edges and the rules a draft has to follow.
@@ -100,6 +100,7 @@ const FULL_RULES = [
   "For a Shopee, Lazada or TikTok Shop order export (CSV or Excel) put in Google Drive, use the drive_file trigger then a read_spreadsheet step. It outputs {{steps.<id>.output.rows}} (each row keyed by its header in lower case with _ for spaces, such as order_id), count and columns. A sheets step appends them with rows {{steps.<id>.output.rows}} and columns such as {{item.order_id}}, at most 100 rows.",
   "shopify_create_product and shopify_update_product never take values from a form trigger, because anyone can fill in a form. When the person asks for that, do not ask about it: draft a manual trigger with example values in the step that they change before each run, and say so in the summary.",
   'A switch step compares "value" against up to 10 literal "cases" ({label, equals}) and uses "on": "<label>" or "on": "default" on outgoing edges. A transform step formats dates, pesos, PH mobile numbers, text case, splits or picks objects deterministically. A non-branching step that reaches an outside app may set "onError": "skip" (carry on) or "failed_edge" (follow its "on": "failed" edge); other steps may not.',
+  'Organize Google Sheets, Notion and Trello automatically by work type: on a sheets step set a descriptive "tab" name (such as "GCash Receipts", "Orders", "Expenses", "Bookings" or "Inquiries" — created if missing), a matching "header" array written to row 1 starting at A1 (e.g. ["Date","Sender","Amount","Reference","Notes"]), and "columns" in the exact same order so each value aligns under its column. On Notion use clean capitalized field names that match the data so missing database properties are created automatically; on Trello set "listName" when organizing cards into a work-specific list.',
 ];
 
 const EXAMPLE = JSON.stringify({ name: example.name, summary: example.description, definition: example.definition });

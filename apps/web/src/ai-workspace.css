@@ -655,8 +655,11 @@
   .ai-logs-drawer, .ai-logs-backdrop { animation: none !important; }
   .page.creation-chat button, .ai-cat-pill, .ai-prompt-arrow { transition: none !important; }
 }
+@media (max-width: 1099.98px) {
+  .builder-split { grid-template-columns: minmax(0,1fr); padding: 14px 16px; gap: 14px; }
+}
 @media (max-width:799px) {
-  .builder-split { grid-template-columns: minmax(0,1fr); padding: 14px; gap: 14px; }
+  .builder-split { padding: 14px; }
   .ai-topbar { padding: 14px 16px; }
   .ai-stage { padding: 20px 16px 40px; }
   .describe-body, .plan-body, .builder-details { padding: 16px; }

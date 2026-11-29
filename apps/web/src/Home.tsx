@@ -187,7 +187,7 @@ export function HomePage({
       const tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Manila");
       const [homePayload, recentAll, connRes] = await Promise.all([
         api<HomePayload>("GET", `/home?tz=${tz}`),
-        staff ? api<RunSummary[]>("GET", "/runs?limit=200").catch(() => null) : Promise.resolve(null),
+        staff ? api<RunSummary[]>("GET", "/runs?limit=50").catch(() => null) : Promise.resolve(null),
         owner ? api<{ connections: HomeConnection[] }>("GET", "/settings/connections").catch(() => null) : Promise.resolve(null),
       ]);
       setData(homePayload);

@@ -71,6 +71,11 @@ a.ad-tile:hover { border-color: var(--w-field); background: var(--w-bg); }
 .ad-fb-message { white-space: pre-wrap; }
 .ad-fb-reply { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--w-line); border-radius: 9px; background: var(--w-canvas); font-size: var(--text-xs, 13px); }
 
+@media (min-width: 761px) and (max-width: 1023.98px) {
+  .wk.ad-shell > .ad-nav,
+  .ad-nav { width: 184px; }
+  .ad-body { padding: 16px 18px 28px; }
+}
 @media (max-width: 760px) {
   .ad-shell { flex-direction: column; }
   .wk.ad-shell > .ad-nav { width: auto; }

@@ -697,6 +697,9 @@
 }
 
 @media (max-width: 799.98px) {
+  .hm-kpi-popover {
+    width: min(320px, calc(100vw - 28px));
+  }
   .hm-body {
     padding: 14px 14px 32px;
     gap: 12px;

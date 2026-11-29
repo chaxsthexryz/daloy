@@ -149,12 +149,19 @@ export function Automations({ user }: { user: User }) {
   };
 
   const remove = async (w: Workflow) => {
-    if (!window.confirm(t("Delete the draft {name}? This cannot be undone.", { name: `"${w.name}"` }))) return;
+    const prompt = w.live
+      ? t("Delete {name}? This stops it and removes its run history. This cannot be undone.", { name: `"${w.name}"` })
+      : t("Delete the draft {name}? This cannot be undone.", { name: `"${w.name}"` });
+    if (!window.confirm(prompt)) return;
     setError("");
     try {
       await api("DELETE", `/workflows/${w.id}`);
+      finishClose();
       load();
-      pushToast({ message: t("Deleted draft {name}.", { name: w.name }), tone: "info" });
+      pushToast({
+        message: t(w.live ? "Deleted {name}." : "Deleted draft {name}.", { name: w.name }),
+        tone: "info",
+      });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -167,8 +174,8 @@ export function Automations({ user }: { user: User }) {
     }
     setClosingPanel(false);
     setSelectedId(w.id);
-    // On a phone the details open as a sheet over the list; on a desktop they slide in beside it.
-    if (matchMedia("(max-width: 799.98px)").matches) {
+    // Below 1200 px, open the inspector as an overlay drawer/sheet so the table never crushes beside the sidebar.
+    if (matchMedia("(max-width: 1199.98px)").matches) {
       opener.current = from;
       setSheet(true);
     }
@@ -582,7 +589,7 @@ function Panel({ w, owner, detail, entry, runs, review, now, sheet, closing, clo
         <a className="ops-button blue" href={primary.href}>{primary.label}</a>
         {editable && <a className="ops-button" href={`#/w/${w.id}`}>{t("Edit")}</a>}
         {owner && w.live && <button type="button" className="ops-button" onClick={() => onPause(w, !w.pausedAt)}>{t(w.pausedAt ? "Resume" : "Pause")}</button>}
-        {owner && status === "draft" && <button type="button" className="ops-button danger" onClick={() => onDelete(w)}>{t("Delete")}</button>}
+        {owner && <button type="button" className="ops-button danger" onClick={() => onDelete(w)}>{t("Delete")}</button>}
       </div>
 
       {plan && plan.rows.length > 0 && (

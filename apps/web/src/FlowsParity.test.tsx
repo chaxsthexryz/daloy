@@ -4,6 +4,7 @@ import { AskAi } from "./AiDraft";
 import { SettingsPage } from "./AppSettings";
 import { FeedbackPage } from "./Feedback";
 import { LanguageContext } from "./Language";
+import { WorkflowHead } from "./Runs";
 import type { Draft } from "./lib/graph";
 import type { User } from "./Team";
 
@@ -52,5 +53,16 @@ describe("Console Blocks flow parity", () => {
     expect(html).toContain("Account &amp; Security");
     expect(html).toContain('id="display-name"');
     expect(html).toContain('id="current-password"');
+  });
+
+  it("renders unified WorkflowHead with status badge and Steps/Activity/Versions segmented tabs", () => {
+    const wf = { id: "wf-1", name: "Log receipts", slug: "log-receipts", createdAt: "2026-11-29T00:00:00Z", live: { version: 1, definition: {}, createdAt: "2026-11-29T00:00:00Z" } } as unknown as Parameters<typeof WorkflowHead>[0]["wf"];
+    const html = render(<WorkflowHead workflowId="wf-1" wf={wf} here="activity" />);
+    expect(html).toContain("act-wf-head");
+    expect(html).toContain("act-wf-tabs");
+    expect(html).toContain(">Live<");
+    expect(html).toContain(">Steps<");
+    expect(html).toContain(">Activity<");
+    expect(html).toContain(">Versions<");
   });
 });

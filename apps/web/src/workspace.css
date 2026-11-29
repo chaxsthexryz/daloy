@@ -36,6 +36,7 @@
 .wk-title-row { flex-wrap: wrap; }
 .wk-title-row h1 { flex: none; }
 .wk-head { align-items: flex-end; justify-content: space-between; width: 100%; padding: 16px 24px; background: var(--w-bg); border-bottom: 1px solid var(--w-line); }
+.wk-head .pill { white-space: nowrap; flex: none; }
 .wk-head > div:first-child { display: flex; flex-direction: column; gap: 4px; }
 .wk-head h1 { font-size: clamp(21px, 2vw, 24px); line-height: 1.15; font-weight: 600; letter-spacing: -0.025em; }
 .wk-sub { color: var(--w-muted); font-size: var(--text-xs, 13px); }
@@ -133,17 +134,22 @@
 .wk-fields .wk-button.blue { justify-self: start; }
 .wk-fields .wk-note { font-size: 14px; font-weight: 600; }
 
+@media (max-width: 1023.98px) {
+  .wk-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 799.98px) {
   main.page.wk { gap: 14px; padding: 0 0 24px; }
   .wk > :not(.wk-head, dialog) { margin-inline: 14px; width: auto; }
-  .wk-head { padding: 14px 16px; border-bottom: 1px solid var(--w-line); }
+  .wk-head { padding: 14px 16px; border-bottom: 1px solid var(--w-line); flex-wrap: wrap; gap: 10px 14px; }
   .wk-head h1 { font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -0.025em; }
   .wk-grid { grid-template-columns: minmax(0, 1fr); }
   .wk-radios { flex-direction: row; flex-wrap: wrap; gap: 8px 22px; }
   .wk-radios > .wk-muted, .wk-radios > .wk-note { flex-basis: 100%; margin-top: 0; }
   .wk-office { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; }
   .wk-office span { display: none; }
-  .wk input[type="email"], .wk input[type="password"], .wk input[type="text"], .wk select, .wk-button { min-height: 44px; }
+  .wk input[type="email"], .wk input[type="password"], .wk input[type="text"], .wk-button { height: 42px; min-height: 42px; }
+  .wk select { height: auto; min-height: 40px; padding-block: 9px; line-height: 1.35; }
   .wk-narrow { max-width: none; }
 
   /* Team: one flat list. The role button shows the current role and opens the sheet. */
@@ -473,5 +479,6 @@ details.faq-item summary::before { content: none; display: none; }
 .wk-seg label:has(input:focus-visible) { outline: 2px solid var(--w-focus); outline-offset: 1px; }
 .wk-seg-row:disabled .wk-seg { opacity: 0.6; }
 @media (max-width: 799.98px) {
-  .wk-pair { grid-template-columns: minmax(0, 1fr); }
+  .wk-pair,
+  .wk-pair-action { grid-template-columns: minmax(0, 1fr); }
 }

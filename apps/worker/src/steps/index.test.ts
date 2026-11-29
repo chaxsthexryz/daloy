@@ -900,4 +900,32 @@ describe("G1 call_workflow step & internal booking dispatch", () => {
     expect(subRuns).toHaveLength(1);
     expect(subRuns[0]!.triggerPayload).toMatchObject({ event: "created", resourceId: res!.id, resourceName: "Cabana", mode: "slot", status: "active" });
   });
+
+  it("queues aligned single-row sheets payload without prefix when header is defined", async () => {
+    const [u] = await db.insert(users).values({ email: `sh-${randomUUID()}@test.local`, passwordHash: "x" }).returning();
+    const [wf] = await db.insert(workflows).values({ userId: u!.id, name: "Receipts", slug: `r-${randomUUID().slice(0, 6)}` }).returning();
+    const [v] = await db.insert(workflowVersions).values({ workflowId: wf!.id, version: 1, definition: {}, published: true }).returning();
+    const [r] = await db.insert(runs).values({ workflowVersionId: v!.id }).returning();
+    const ex = createExecutor({ db, secretsKey: key, mail: {} as never });
+    const out = await ex.execute({
+      runId: r!.id,
+      stepRunId: NO_STEP_RUN,
+      userId: u!.id,
+      workflowId: wf!.id,
+      step: {
+        id: "log",
+        type: "sheets",
+        config: { tab: "GCash Receipts", header: ["Date", "Sender", "Amount"], columns: ["2026-11-30", "Maria", "900.00"] },
+      },
+      attempt: 1,
+      idempotencyKey: `${r!.id}:log`,
+      ctx: { trigger: {}, steps: {} },
+    });
+    const [queued] = await db.select().from(deliveries).where(eq(deliveries.id, (out.output as { deliveryId: string }).deliveryId));
+    expect(queued?.payload).toEqual({
+      tab: "GCash Receipts",
+      header: ["Date", "Sender", "Amount"],
+      row: ["2026-11-30", "Maria", "900.00"],
+    });
+  });
 });

@@ -25,11 +25,19 @@ import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
  * The file fields of a form that a drive step saves or an AI step may read. The definition check already rejects other
  * names in an AI step; this keeps a stale definition from reading a field that is not a file field.
  */
+const AUTO_ATTACH_TRIGGERS = new Set(["telegram_message", "whatsapp_message", "meta_dm", "drive_file"]);
+
 const fileFieldsFor = (step: Step, trigger: Trigger) => {
   if (step.type !== "drive" && step.type !== "ai") return undefined;
   const names = triggerFileFields(trigger);
   if (names.length === 0) return undefined;
-  return step.type === "ai" ? names.filter((n) => step.config.files?.includes(n)) : names;
+  if (step.type === "drive") return names;
+  if (step.config.files && step.config.files.length > 0) return names.filter((n) => step.config.files!.includes(n));
+  // Single-channel messaging and Drive triggers imply consent to read their incoming file on extract/summarize steps.
+  if (AUTO_ATTACH_TRIGGERS.has(trigger.type) && (step.config.task === "extract" || step.config.task === "summarize")) {
+    return names;
+  }
+  return [];
 };
 
 /** waitUntil parks the step and the run in "waiting" until that time (delay, and the approval timeout). */

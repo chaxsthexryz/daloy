@@ -36,6 +36,21 @@
 /* Page head: Console Blocks white/surface strip with crisp hairline border. */
 .act-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px 16px; padding: 16px 24px; background: var(--a-bg); border-bottom: 1px solid var(--a-line); }
 .act-head.tabbed { padding-bottom: 0; }
+.act-head.act-wf-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; padding: 16px 24px 14px; }
+.act-wf-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 220px; }
+.act-wf-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
+.act-wf-title h1 { margin: 0; overflow-wrap: anywhere; }
+.act-wf-chip { padding: 3px 10px; border: 1px dashed var(--a-field); border-radius: 999px; background: var(--a-sunken); color: var(--a-muted); font-size: var(--text-xs, 13px); font-weight: 600; line-height: 1.25; white-space: nowrap; }
+.act-wf-chip[data-live] { border-style: solid; border-color: var(--a-field); background: var(--a-bg); color: var(--a-ink); }
+.act-wf-chip[data-live-state="done"] { border-color: var(--a-green); background: var(--a-green-bg); color: var(--a-green); }
+.act-wf-chip[data-live-state="waiting"] { border-color: var(--a-amber); background: var(--a-amber-bg); color: var(--a-amber); }
+.act-wf-side { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.act-wf-tabs { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--a-line); border-radius: 9px; background: var(--a-canvas); }
+.act-head.act-wf-head .act-wf-tabs .tabs { display: contents; margin: 0; border: 0; }
+.act-head.act-wf-head .act-wf-tabs a { display: inline-flex; align-items: center; min-height: 28px; padding: 0 11px; border: 0; border-bottom: 0; border-radius: 7px; box-shadow: none; color: var(--a-muted); font-size: var(--text-xs, 13px); font-weight: 500; line-height: 18px; text-decoration: none; white-space: nowrap; transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.act-head.act-wf-head .act-wf-tabs a:hover { color: var(--a-ink); }
+.act-head.act-wf-head .act-wf-tabs a[aria-current="page"] { border-bottom: 0; background: var(--a-bg); color: var(--a-ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.act-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .act-crumbs { grid-column: 1 / -1; font-size: var(--text-xs, 13px); line-height: 18px; color: var(--a-muted); }
 .act-head h1 { font-size: clamp(21px, 2vw, 24px); line-height: 1.15; font-weight: 600; letter-spacing: -0.025em; }
 .act-head.tabbed h1 { font-size: clamp(21px, 2vw, 24px); line-height: 1.15; }
@@ -51,7 +66,8 @@
 .act a.act-button { color: var(--a-ink); text-decoration: none; }
 .act-button:hover:not(:disabled) { background: var(--a-canvas); color: var(--a-ink); border-color: var(--a-field); }
 .act-button.blue, .act a.act-button.blue { background: var(--a-accent); border-color: var(--a-accent); color: var(--a-on-accent); font-weight: 600; }
-.act-button.blue:hover:not(:disabled) { background: var(--a-accent-hover); border-color: var(--a-accent-hover); color: var(--a-on-accent); }
+.act-button.blue:hover:not(:disabled), .act a.act-button.blue:hover { background: var(--a-accent-hover); border-color: var(--a-accent-hover); color: var(--a-on-accent); }
+.act-button:disabled, .act-button.blue:disabled { background: var(--a-sunken); border-color: var(--a-line); color: var(--a-muted); cursor: not-allowed; opacity: 1; }
 .act-link { min-height: 0; padding: 0; border: 0; background: transparent; color: var(--a-accent); font: 600 14px/18px inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .act-link:hover:not(:disabled) { background: transparent; color: var(--a-accent-hover); }
 
@@ -96,9 +112,16 @@
 .act-table tr[data-selected] { background: var(--a-select); box-shadow: inset 3px 0 0 var(--a-accent); }
 .act-empty { padding: 24px 0; color: var(--a-muted); }
 
-/* A8 and A9: a surface list beside a canvas detail panel. */
-.act-split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: calc(100vh - 140px); background: var(--a-bg); }
-.act-split > .act-list { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 24px 24px 40px; }
+/* A8 and A9: independently scrollable table and detail inspector on desktop; stacked below 1024px so nothing is hidden or crushed. */
+@media (min-width: 1024px) {
+  .page.act:has(> .act-split) { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .page.act > .act-head { flex: none; }
+  .act-split { flex: 1 1 0; min-height: 0; overflow: hidden; }
+  .act-split > .act-list,
+  .act-split > .act-panel { height: 100%; min-height: 0; overflow-y: auto; }
+}
+.act-split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; min-height: calc(100vh - 140px); background: var(--a-bg); }
+.act-split > .act-list { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 22px 24px 36px; }
 .act-list-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .act-list-head h2 { font-size: 18px; line-height: 1.3; font-weight: 600; letter-spacing: -0.02em; }
 .act-list-head p { margin-top: 4px; font-size: var(--text-xs, 13px); color: var(--a-muted); }
@@ -112,18 +135,24 @@
 .act-steps .title { font-weight: 600; }
 .act-steps .note { grid-column: 2; font-size: var(--text-xs, 13px); color: var(--a-muted); }
 
-/* Phone: one column, rows become stacked cards, the side panel hides. */
+@media (max-width: 1023.98px) {
+  .act-split { display: flex; flex-direction: column; min-height: 0; }
+  .act-split > .act-list { padding: 18px 18px 24px; }
+  .act-panel { border-left: 0; border-top: 1px solid var(--a-line); padding: 18px 18px 28px; }
+}
+
+/* Phone: one column, rows become stacked cards, and side panel stacks below with full details visible. */
 @media (max-width: 799.98px) {
-  .act-head { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 20px; }
-  .act-head h1 { font-size: 28px; line-height: 34px; }
+  .act-head, .act-head.act-wf-head { grid-template-columns: minmax(0, 1fr); padding: 14px 16px 16px; }
+  .act-head h1 { font-size: clamp(20px, 5vw, 24px); line-height: 1.2; }
   .act-actions { justify-content: flex-start; }
   .act-button { min-height: var(--target); }
-  .act-body { padding: 16px; gap: 16px; }
-  .act-card { padding: 18px 16px; }
-  .act-filters input, .act-filters select { flex: 1 1 100%; min-height: var(--target); }
-  .act-split { display: block; min-height: 0; }
-  .act-split > .act-list { padding: 18px 16px 32px; }
-  .act-panel { display: none; }
+  .act-body { padding: 14px 16px 24px; gap: 14px; }
+  .act-card { padding: 16px; }
+  .act-filters input { flex: 1 1 100%; height: 42px; min-height: 42px; }
+  .act-filters select { flex: 1 1 100%; height: auto; min-height: 40px; padding-block: 9px; line-height: 1.35; }
+  .act-split > .act-list { padding: 16px 16px 20px; }
+  .act-panel { padding: 16px 16px 24px; }
   .act-table, .act-table tbody, .act-table tr, .act-table td { display: block; }
   .act-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .act-table tbody tr { padding: 12px 0; }
@@ -132,9 +161,9 @@
   .act-table tbody td.ref::before, .act-table tbody td.bare::before { content: none; }
   .act-table tr[data-selected] { box-shadow: none; background: transparent; }
 }
-@media (min-width: 800px) and (max-width: 1099.98px) {
-  .act-head, .act-body { padding-inline: 24px; }
-  .act-split { grid-template-columns: minmax(0, 1fr) 300px; }
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .act-head, .act-body { padding-inline: 20px; }
+  .act-split { grid-template-columns: minmax(0, 1fr) 310px; }
 }
 
 /* O2 run detail: timeline beside the outcome, then files, the path and the technician block across both columns. */
@@ -164,8 +193,12 @@
 .act .technician summary { font-size: 15px; }
 .act .technician > * + * { margin-top: 10px; }
 .act .run-path .operations-path-list { display: none; }
+@media (max-width: 1099.98px) {
+  .act-run,
+  .act-ask,
+  .act-bookings { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 799.98px) {
-  .act-run { grid-template-columns: minmax(0, 1fr); }
   .act-timeline > li { grid-template-columns: 24px minmax(0, 1fr); }
   .act-timeline time { grid-column: 2; grid-row: 2; }
   .act .run-path .run-canvas { display: none; }

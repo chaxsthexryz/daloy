@@ -194,9 +194,12 @@ async function attempt(db: Db, key: Buffer, urls: ProviderUrls, d: Delivery): Pr
     }
     if (d.provider === "google_sheets") {
       // Retrying the same marked write is safe: Google adds the row(s) at most once (decision 0021).
-      const p = d.payload as { row?: string[]; rows?: string[][]; header?: string[] };
+      const p = d.payload as { row?: string[]; rows?: string[][]; header?: string[]; tab?: string };
       const rows = p.rows ?? (p.row ? [p.row] : []);
-      const out = await withGoogle(db, key, urls, d.userId, "google_sheets", activeConn, (auth) => appendRowsOnce(urls, auth, destination as SheetDestination, rows, { id: d.sheetMetaId!, value: d.sheetMetaValue! }, p.header));
+      const sheetDest: SheetDestination = p.tab ? { ...(destination as SheetDestination), tab: p.tab } : (destination as SheetDestination);
+      const out = await withGoogle(db, key, urls, d.userId, "google_sheets", activeConn, (auth) =>
+        appendRowsOnce(urls, auth, sheetDest, rows, { id: d.sheetMetaId!, value: d.sheetMetaValue! }, p.header, { autoCreateTab: Boolean(p.tab) }),
+      );
       return { state: "delivered", result: { sheet: out.sheet, ...(p.rows ? { rows: out.rows } : {}), ...(out.headerWritten ? { headerWritten: true } : {}), ...(out.reconciled ? { reconciled: true } : {}) } };
     }
     if (d.provider === "google_calendar") {
@@ -230,12 +233,12 @@ async function attempt(db: Db, key: Buffer, urls: ProviderUrls, d: Delivery): Pr
       return { state: "delivered", result: await withFreshToken(db, key, urls, d.userId, oauth!, activeConn, (token) => outlookSend(urls, token, d.payload as OutlookMessage)) };
     }
     // Airtable, Notion and Trello add one record, page or card. None can be asked "did this land?", so an unknown outcome is a person's call.
-    const p = d.payload as { text: string; fields: Record<string, string>; title: string; name: string; desc?: string };
+    const p = d.payload as { text: string; fields: Record<string, string>; title: string; name: string; desc?: string; listName?: string };
     // A pasted credential is used as it is stored; an OAuth grant is refreshed first and its access token sent (decision 0062).
     const auth = <T>(fn: (credential: string) => Promise<T>) => withRecordAuth(db, key, urls, d.userId, oauth, activeConn, fn);
     if (d.provider === "airtable") return { state: "delivered", result: await auth((t) => airtableAdd(urls, t, destination as { baseId: string; tableId: string }, p.fields)) };
     if (d.provider === "notion") return { state: "delivered", result: await auth((t) => notionAddPage(urls, t, destination as { databaseId: string; titleProperty: string }, p.title, p.fields)) };
-    if (d.provider === "trello") return { state: "delivered", result: await auth((t) => trelloAddCard(urls, trelloAuthOf(activeConn.authMethod, t), destination.listId!, p.name, p.desc ?? "")) };
+    if (d.provider === "trello") return { state: "delivered", result: await auth((t) => trelloAddCard(urls, trelloAuthOf(activeConn.authMethod, t), destination.listId!, p.name, p.desc ?? "", p.listName)) };
     if (d.provider === "shopify") {
       const s = d.payload as ShopifyPayload;
       const conn = await shopifyConn(urls, destination.shop!, parseShopifyCredential(activeConn.credential));

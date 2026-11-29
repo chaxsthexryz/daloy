@@ -372,18 +372,25 @@
   gap: 6px;
 }
 
+@media (max-width: 1099.98px) {
+  .ib-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 799.98px) {
   .ib-body {
     padding: 14px 14px 32px;
   }
-  .ib-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .ib-filters.p-seg {
     flex-wrap: nowrap;
     overflow-x: auto;
+    scrollbar-width: none;
     width: 100%;
     padding: 3px;
+  }
+  .ib-filters.p-seg::-webkit-scrollbar {
+    display: none;
   }
   .ib-chip.p-btn {
     flex: none;

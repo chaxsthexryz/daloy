@@ -238,7 +238,7 @@ pre { background: var(--sunken); border-radius: var(--radius-sm); padding: var(-
 button, input, select, textarea { font: inherit; color: var(--text); }
 input, select, textarea { width: 100%; min-width: 0; min-height: var(--target); padding: 0 var(--space-3); background: var(--surface); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease); }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
-select { line-height: 1.25; padding-block: 0; vertical-align: middle; }
+select { line-height: 1.35; padding-block: 8px; vertical-align: middle; }
 textarea { min-height: 9rem; resize: vertical; line-height: var(--leading-body); padding: var(--space-2) var(--space-3); }
 /* Geist everywhere (after "font: inherit" above); monospace stays for code blocks and the raw JSON payload only. */
 input, textarea { font-variant-numeric: tabular-nums; }

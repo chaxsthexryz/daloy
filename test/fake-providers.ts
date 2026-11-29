@@ -772,25 +772,55 @@ export async function startFakeProviders(port = 0) {
         const meta = sheet.metadata.get(Number(metaPath[2]));
         return meta ? answer(200, meta) : googleError(res, 404, "NOT_FOUND", `No developer metadata with ID: ${metaPath[2]}`);
       }
-      const titles = [...sheet.tabs.keys()];
-      const tabOf = (sheetId: number) => titles[sheetId - 1];
+      const tabOf = (sheetId: number) => [...sheet.tabs.keys()][sheetId - 1];
       // Validate everything first, then apply: one failing request leaves the spreadsheet untouched.
       type BatchRequest = {
         createDeveloperMetadata?: { developerMetadata: SheetMeta };
+        addSheet?: { properties: { title: string } };
+        updateCells?: {
+          rows: { values: { userEnteredValue?: { stringValue?: string } }[] }[];
+          range: { sheetId: number; startRowIndex?: number; startColumnIndex?: number };
+        };
+        updateSheetProperties?: { properties: { sheetId: number } };
+        autoResizeDimensions?: { dimensions: { sheetId: number } };
         appendCells?: { sheetId: number; rows: { values: { userEnteredValue: { stringValue: string } }[] }[] };
         deleteDeveloperMetadata?: { dataFilter: { developerMetadataLookup: { metadataId?: number; metadataKey?: string; metadataValue?: string } } };
       };
       const { requests } = JSON.parse(raw) as { requests: BatchRequest[] };
       const created = new Set<number>();
+      const pendingTabs = new Map<string, number>();
+      let nextTabId = sheet.tabs.size + 1;
       for (const r of requests) {
+        if (r.addSheet) {
+          const title = r.addSheet.properties.title;
+          if (sheet.tabs.has(title) || pendingTabs.has(title)) return googleError(res, 400, "INVALID_ARGUMENT", `A sheet with the name "${title}" already exists.`);
+          pendingTabs.set(title, nextTabId++);
+        }
         const m = r.createDeveloperMetadata?.developerMetadata;
         if (m && (sheet.metadata.has(m.metadataId) || created.has(m.metadataId))) return googleError(res, 400, "INVALID_ARGUMENT", `Invalid requests[0].createDeveloperMetadata: Developer metadata with ID ${m.metadataId} already exists.`);
         if (m && !tabOf(m.location.sheetId)) return googleError(res, 400, "INVALID_ARGUMENT", "No grid with id");
         if (m) created.add(m.metadataId);
+        if (r.updateCells && !tabOf(r.updateCells.range.sheetId)) return googleError(res, 400, "INVALID_ARGUMENT", "No grid with id");
         if (r.appendCells && !tabOf(r.appendCells.sheetId)) return googleError(res, 400, "INVALID_ARGUMENT", "No grid with id");
       }
+      const replies: Record<string, unknown>[] = [];
       for (const r of requests) {
+        if (r.addSheet) {
+          const title = r.addSheet.properties.title;
+          sheet.tabs.set(title, []);
+          replies.push({ addSheet: { properties: { sheetId: sheet.tabs.size, title } } });
+          continue;
+        }
         if (r.createDeveloperMetadata) sheet.metadata.set(r.createDeveloperMetadata.developerMetadata.metadataId, r.createDeveloperMetadata.developerMetadata);
+        if (r.updateCells) {
+          const rows = sheet.tabs.get(tabOf(r.updateCells.range.sheetId)!)!;
+          const startRow = r.updateCells.range.startRowIndex ?? 0;
+          r.updateCells.rows.forEach((row, offset) => {
+            const idx = startRow + offset;
+            while (rows.length <= idx) rows.push([]);
+            rows[idx] = row.values.map((v) => v.userEnteredValue?.stringValue ?? "");
+          });
+        }
         if (r.appendCells) sheet.tabs.get(tabOf(r.appendCells.sheetId)!)!.push(...r.appendCells.rows.map((row) => row.values.map((v) => v.userEnteredValue.stringValue)));
         if (r.deleteDeveloperMetadata) {
           // Like Google, a lookup matches only metadata that agrees with every field it names.
@@ -799,8 +829,9 @@ export async function startFakeProviders(port = 0) {
             if ((q.metadataId === undefined || q.metadataId === id) && (q.metadataKey === undefined || q.metadataKey === m.metadataKey) && (q.metadataValue === undefined || q.metadataValue === m.metadataValue)) sheet.metadata.delete(id);
           }
         }
+        replies.push({});
       }
-      return answer(200, { replies: requests.map(() => ({})) });
+      return answer(200, { replies });
     }
 
     // Google Sheets API v4.
@@ -998,7 +1029,8 @@ export async function startFakeProviders(port = 0) {
       if (!req.headers["notion-version"]) return json(res, 400, { object: "error", code: "missing_version" });
       const databases = [{ id: notion.database, title: notion.title, titleProperty: notion.titleProperty }, ...notion.more];
       const known = (id: string | undefined) => databases.find((d) => d.id === (id ?? "").replace(/-/g, "").toLowerCase());
-      const properties = (d: (typeof databases)[number]) => ({ [d.titleProperty]: { type: "title" }, Notes: { type: "rich_text" } });
+      const notionExtraProps = new Map<string, Record<string, { type: string }>>();
+      const properties = (d: (typeof databases)[number]) => ({ [d.titleProperty]: { type: "title" }, Notes: { type: "rich_text" }, ...(notionExtraProps.get(d.id) ?? {}) });
       if (req.method === "GET" && path === "/v1/users/me") return json(res, 200, { object: "user", id: notionUser?.id ?? "notion-static-bot", type: "bot", name: "kymavo", bot: { workspace_name: notion.workspace } });
       if (req.method === "POST" && path === "/v1/search") {
         // Like Notion, a database filter returns databases only; without it pages come back too.
@@ -1039,6 +1071,16 @@ export async function startFakeProviders(port = 0) {
       if (req.method === "GET" && one) {
         const d = known(one[1]);
         return d ? json(res, 200, { object: "database", id: d.id, title: [{ plain_text: d.title }], properties: properties(d) }) : json(res, 404, { object: "error", code: "object_not_found" });
+      }
+      if (req.method === "PATCH" && one) {
+        const d = known(one[1]);
+        if (!d) return json(res, 404, { object: "error", code: "object_not_found" });
+        const body = JSON.parse(raw || "{}") as { properties?: Record<string, Record<string, unknown>> };
+        const added = Object.fromEntries(
+          Object.entries(body.properties ?? {}).map(([k, v]) => [k, { type: Object.keys(v)[0] ?? "rich_text" }]),
+        );
+        notionExtraProps.set(d.id, { ...(notionExtraProps.get(d.id) ?? {}), ...added });
+        return json(res, 200, { object: "database", id: d.id, title: [{ plain_text: d.title }], properties: properties(d) });
       }
       if (req.method === "POST" && path === "/v1/pages") {
         const page = JSON.parse(raw) as { parent?: { database_id?: string }; properties?: Record<string, { title?: unknown }> };
@@ -1092,7 +1134,15 @@ export async function startFakeProviders(port = 0) {
       const list = /^\/1\/lists\/([^/]+)$/.exec(path);
       if (list) {
         const l = lists.find((x) => x.id === list[1]);
-        return l ? json(res, 200, { id: l.id, name: l.name }) : res.writeHead(404, { "content-type": "text/plain" }).end("not found");
+        return l ? json(res, 200, { id: l.id, name: l.name, idBoard: l.board.id }) : res.writeHead(404, { "content-type": "text/plain" }).end("not found");
+      }
+      if (path === "/1/lists" && req.method === "POST") {
+        const body = JSON.parse(raw || "{}") as { name?: string; idBoard?: string };
+        const board = trello.boards.find((b) => b.id === body.idBoard);
+        if (!board || !body.name) return res.writeHead(400, { "content-type": "text/plain" }).end("invalid board or name");
+        const id = `list${++seq}`;
+        board.lists.push({ id, name: body.name, closed: false });
+        return answer(200, { id, name: body.name, idBoard: board.id });
       }
       if (path === "/1/cards" && req.method === "POST") {
         const c = JSON.parse(raw) as { idList?: string; name?: string; desc?: string };

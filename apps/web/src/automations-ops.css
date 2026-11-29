@@ -259,11 +259,12 @@ main.page.ops { max-width: none; width: 100%; margin: 0; padding: 0; background:
 .ops-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .ops-table th, .ops-table td { padding: 11px 16px; text-align: left; vertical-align: middle; font-size: var(--text-xs, 13px); line-height: 18px; font-weight: 400; }
 .ops-table thead th { padding: 10px 16px; font-size: var(--text-xs, 13px); font-weight: 600; color: var(--o-muted); border-bottom: 1px solid var(--o-line); background: var(--o-canvas); }
-.ops-table .c-status { width: 136px; }
-.ops-table .c-trigger { width: 128px; color: var(--o-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ops-table .c-bars { width: 112px; }
-.ops-table .c-last { width: 132px; color: var(--o-muted); font-size: var(--text-xs, 13px); }
-.ops-table .c-action { width: 84px; text-align: right; }
+.ops-table th:first-child { min-width: 180px; }
+.ops-table .c-status { width: 124px; }
+.ops-table .c-trigger { width: 112px; color: var(--o-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ops-table .c-bars { width: 104px; }
+.ops-table .c-last { width: 116px; color: var(--o-muted); font-size: var(--text-xs, 13px); }
+.ops-table .c-action { width: 78px; text-align: right; }
 .ops-row { border-bottom: 1px solid var(--o-line); cursor: pointer; transition: background-color 140ms var(--ease, ease); }
 .ops-row:last-child { border-bottom: 0; }
 .ops-row:hover { background: var(--o-canvas); }
@@ -366,7 +367,7 @@ main.page.ops { max-width: none; width: 100%; margin: 0; padding: 0; background:
 
 @media (min-width: 800px) {
   main.page.ops:has(> .ops-layout) { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-  .ops-layout { flex: 1 1 0; min-height: 0; height: 100%; overflow: hidden; }
+  .ops-layout { flex: 1 1 0; min-height: 0; height: 100%; overflow: hidden; grid-template-columns: minmax(0, 1fr); }
   .ops-main { height: 100%; min-height: 0; overflow: hidden; }
   .ops-body { flex: 1 1 0; min-height: 0; overflow: hidden; padding: 18px 24px 18px; }
   .ops-card { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
@@ -374,8 +375,48 @@ main.page.ops { max-width: none; width: 100%; margin: 0; padding: 0; background:
   .ops-table-wrap { flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: auto; }
   .ops-table thead th { position: sticky; top: 0; z-index: 2; }
   .ops-panel { height: 100%; min-height: 0; overflow-y: auto; }
+}
+
+@media (min-width: 1200px) {
+  .ops-layout { grid-template-columns: minmax(0, 1fr) 360px; }
+  .ops-layout[data-panel="closed"] { grid-template-columns: minmax(0, 1fr); }
   /* Hide the Last run column while the inspector is open so two-line titles never crowd neighbouring cells. */
   .ops-layout[data-panel="open"] .ops-table .c-last { display: none; }
+}
+
+/* Tablet & compact laptop (800px - 1199px): open inspector as a slide-over drawer so the table never crushes beside the sidebar. */
+@media (min-width: 800px) and (max-width: 1199.98px) {
+  .ops-body { padding: 16px 18px 18px; }
+  .ops-head { padding: 16px 18px; }
+  .ops-panel { display: none; }
+  .ops-panel[data-sheet] {
+    display: flex;
+    position: fixed;
+    z-index: 41;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(380px, 92vw);
+    height: 100dvh;
+    border-left: 1px solid var(--o-line);
+    box-shadow: -12px 0 36px rgb(10 11 15 / 0.18);
+  }
+  .ops-backdrop { display: block; position: fixed; z-index: 40; inset: 0; background: rgb(10 11 15 / 0.35); }
+}
+
+@media (max-width: 1199.98px) {
+  .ops-table .c-bars { display: none; }
+}
+@media (max-width: 1040px) {
+  .ops-table .c-last { display: none; }
+}
+@media (max-width: 920px) {
+  .ops-table .c-trigger { display: none; }
+}
+@media (min-width: 800px) and (max-width: 960px) {
+  .quick-grid { gap: 8px; }
+  .quick-card { padding: 10px 12px; gap: 9px; }
+  .quick-arrow { display: none; }
 }
 
 /* Phone: rows stack, and the details open as a sheet over the list. */
@@ -414,13 +455,6 @@ main.page.ops { max-width: none; width: 100%; margin: 0; padding: 0; background:
   .ops-panel[data-sheet] .panel-top { flex-wrap: wrap; }
   .ops-panel[data-sheet] .panel-top .panel-close { order: 3; margin-left: auto; }
   .ops-backdrop { display: block; position: fixed; z-index: 30; inset: 0; background: rgb(10 11 15 / 0.45); }
-}
-
-@media (min-width: 800px) and (max-width: 1099.98px) {
-  .ops-layout { grid-template-columns: minmax(0, 1fr) 320px; }
-  .ops-table .c-bars { display: none; }
-  .ops-kpi-band { grid-template-columns: 1fr; }
-  .quick-grid { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

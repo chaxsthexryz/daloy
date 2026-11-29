@@ -204,9 +204,10 @@
   .lib-main { padding: 14px 16px 32px; gap: 14px; }
   .lib-controls-box { padding: 14px; }
   .lib-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .lib-chip { min-height: var(--target); }
-  .lib-chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -14px; padding-inline: 14px; scrollbar-width: none; }
-  .lib-chip { flex: none; }
+  .lib-chip { min-height: 38px; flex: none; }
+  .lib-chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: 0; padding: 2px; scrollbar-width: none; }
+  .lib.gp .lib-filters .ops-select { min-height: 40px; height: 40px; display: inline-flex; align-items: center; }
+  .lib.gp .lib-filters .ops-select select { min-height: 0; height: auto; padding-block: 4px; line-height: 1.35; }
   /* In the sheet the preview has no box of its own, and the diagram sits above the words. */
   .wk-sheet .lib-preview { padding: 0; border: 0; }
   .wk-sheet .lib-diagram .run-canvas { height: 340px; }

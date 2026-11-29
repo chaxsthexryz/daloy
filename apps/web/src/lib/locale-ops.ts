@@ -27,6 +27,8 @@ export const opsTranslations: Record<string, string> = {
   "Review 1 request": "Suriin ang 1 request",
   "Review {count} requests": "Suriin ang {count} request",
   "Open": "Buksan",
+  "Delete {name}? This stops it and removes its run history. This cannot be undone.": "Burahin ang {name}? Ihihinto nito ang automation at tatanggalin ang run history nito. Hindi na ito maibabalik.",
+  "Deleted {name}.": "Nabura na ang {name}.",
   "Open steps": "Buksan ang mga hakbang",
   "How it runs": "Paano ito tumatakbo",
   "{count} more steps": "{count} pang hakbang",

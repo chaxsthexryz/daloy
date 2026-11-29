@@ -183,6 +183,13 @@ export const SHEETS_MAX_ROWS = 100;
 export const SHEETS_MAX_COLS = 20;
 export const sheetsConfigSchema = z
   .object({
+    tab: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("Optional tab name for this work type (created automatically if missing, e.g. 'GCash Receipts' or 'Orders'). Leave empty to use the default tab picked in Apps."),
     columns: z.array(template(2000)).min(1).max(SHEETS_MAX_COLS).optional(),
     rows: z
       .union([
@@ -234,7 +241,11 @@ const fieldName = z.string().trim().min(1).max(100);
 const fieldMap = z.record(fieldName, template(2000)).refine((f) => Object.keys(f).length <= 20, "at most 20 fields");
 export const airtableConfigSchema = z.object({ fields: fieldMap.refine((f) => Object.keys(f).length >= 1, "add at least one field") });
 export const notionConfigSchema = z.object({ title: template(2000).min(1), fields: fieldMap.default({}) });
-export const trelloConfigSchema = z.object({ name: template(500).min(1), desc: template(10_000).optional() });
+export const trelloConfigSchema = z.object({
+  name: template(500).min(1),
+  desc: template(10_000).optional(),
+  listName: z.string().trim().min(1).max(100).optional().describe("Optional list name on the same board; matched by name or created automatically if missing."),
+});
 // L1 (decision 0141): a Lalamove rider, booked with the seller's own key and secret from Secrets. Gets a quotation, then
 // places the order. Off live, it uses Lalamove's sandbox (no rider, no charge); live books a real rider and charges the
 // seller's Lalamove Wallet. Coordinates are decimal degrees; phones are Philippine mobiles.

@@ -261,11 +261,33 @@ export type SheetWriteKey = { id: number; value: string };
 const MARKER_KEY = "daloy";
 const json = { "content-type": "application/json" };
 
-async function sheetIdOf(urls: ProviderUrls, auth: GoogleAuth, dest: SheetDestination): Promise<number> {
-  const body = await sheets(urls, auth, `/v4/spreadsheets/${encodeURIComponent(dest.spreadsheetId)}?fields=sheets.properties(sheetId,title)`, {}, false);
-  const tab = ((body.sheets as { properties: { sheetId: number; title: string } }[] | undefined) ?? []).find((s) => s.properties.title === dest.tab);
-  if (!tab) throw new ProviderError(`The tab "${dest.tab}" is no longer in the spreadsheet. Pick the tab again in Apps, then retry.`, "invalid");
-  return tab.properties.sheetId;
+async function sheetIdOf(urls: ProviderUrls, auth: GoogleAuth, dest: SheetDestination, autoCreateTab = false): Promise<number> {
+  const fetchTabs = async () => {
+    const body = await sheets(urls, auth, `/v4/spreadsheets/${encodeURIComponent(dest.spreadsheetId)}?fields=sheets.properties(sheetId,title)`, {}, false);
+    return (body.sheets as { properties: { sheetId: number; title: string } }[] | undefined) ?? [];
+  };
+  const found = (await fetchTabs()).find((s) => s.properties.title === dest.tab);
+  if (found) return found.properties.sheetId;
+  if (!autoCreateTab) {
+    throw new ProviderError(`The tab "${dest.tab}" is no longer in the spreadsheet. Pick the tab again in Apps, then retry.`, "invalid");
+  }
+  try {
+    const reply = await sheets(
+      urls,
+      auth,
+      `/v4/spreadsheets/${encodeURIComponent(dest.spreadsheetId)}:batchUpdate`,
+      { method: "POST", headers: json, body: JSON.stringify({ requests: [{ addSheet: { properties: { title: dest.tab } } }] }) },
+      false,
+    );
+    const createdId = ((reply.replies as Array<{ addSheet?: { properties?: { sheetId?: number } } }> | undefined) ?? [])[0]?.addSheet?.properties?.sheetId;
+    if (typeof createdId === "number") return createdId;
+  } catch (err) {
+    // Another worker may have created the same tab concurrently.
+    if (!(err instanceof ProviderError) || err.kind !== "invalid") throw err;
+  }
+  const created = (await fetchTabs()).find((s) => s.properties.title === dest.tab);
+  if (created) return created.properties.sheetId;
+  throw new ProviderError(`Could not find or create the tab "${dest.tab}".`, "invalid");
 }
 
 /** The value of our marker with this id, "" for someone else's metadata under that id, or null when there is none. */
@@ -295,6 +317,7 @@ export async function appendRowsOnce(
   rows: string[][],
   key: SheetWriteKey,
   header?: string[],
+  opts?: { autoCreateTab?: boolean },
 ): Promise<{ sheet: string; rows: number; headerWritten?: boolean; reconciled?: true }> {
   if (rows.length === 0 || rows.length > 100) {
     throw new ProviderError(`Google Sheets batch append supports 1 to 100 rows, got ${rows.length}.`, "invalid");
@@ -307,20 +330,45 @@ export async function appendRowsOnce(
   if (header && (header.length === 0 || header.length > 20)) {
     throw new ProviderError(`Google Sheets header supports 1 to 20 columns, got ${header.length}.`, "invalid");
   }
-  const sheetId = await sheetIdOf(urls, auth, dest);
+  const sheetId = await sheetIdOf(urls, auth, dest, opts?.autoCreateTab === true);
   let headerWritten = false;
-  let allRows = rows;
   if (header && header.length > 0) {
     const existing = await sheets(urls, auth, `/v4/spreadsheets/${encodeURIComponent(dest.spreadsheetId)}/values/${range(dest.tab, "1:1")}?majorDimension=ROWS`, {}, false);
-    const hasRows = Array.isArray(existing.values) && existing.values.length > 0;
-    if (!hasRows) {
-      allRows = [header, ...rows];
-      headerWritten = true;
-    }
+    const firstRow = Array.isArray(existing.values) ? (existing.values[0] as unknown[] | undefined) : undefined;
+    const hasHeader = Array.isArray(firstRow) && firstRow.some((cell) => String(cell ?? "").trim() !== "");
+    if (!hasHeader) headerWritten = true;
   }
-  const requests = [
+  const colCount = Math.max(header?.length ?? 0, ...rows.map((r) => r.length));
+  const requests: Record<string, unknown>[] = [
     { createDeveloperMetadata: { developerMetadata: { metadataId: key.id, metadataKey: MARKER_KEY, metadataValue: key.value, location: { sheetId }, visibility: "PROJECT" } } },
-    { appendCells: { sheetId, rows: allRows.map((row) => ({ values: row.map((v) => ({ userEnteredValue: { stringValue: v } })) })), fields: "userEnteredValue" } },
+    ...(headerWritten && header
+      ? [
+          {
+            updateCells: {
+              rows: [
+                {
+                  values: header.map((h) => ({
+                    userEnteredValue: { stringValue: h },
+                    userEnteredFormat: { textFormat: { bold: true } },
+                  })),
+                },
+              ],
+              fields: "userEnteredValue,userEnteredFormat.textFormat.bold",
+              range: { sheetId, startRowIndex: 0, endRowIndex: 1, startColumnIndex: 0, endColumnIndex: header.length },
+            },
+          },
+          {
+            updateSheetProperties: {
+              properties: { sheetId, gridProperties: { frozenRowCount: 1 } },
+              fields: "gridProperties.frozenRowCount",
+            },
+          },
+        ]
+      : []),
+    { appendCells: { sheetId, rows: rows.map((row) => ({ values: row.map((v) => ({ userEnteredValue: { stringValue: v } })) })), fields: "userEnteredValue" } },
+    ...(headerWritten && colCount > 0
+      ? [{ autoResizeDimensions: { dimensions: { sheetId, dimension: "COLUMNS", startIndex: 0, endIndex: colCount } } }]
+      : []),
   ];
   try {
     await sheets(urls, auth, `/v4/spreadsheets/${encodeURIComponent(dest.spreadsheetId)}:batchUpdate`, { method: "POST", headers: json, body: JSON.stringify({ requests }) }, true);
@@ -771,7 +819,7 @@ export async function airtableAdd(urls: ProviderUrls, token: string, dest: { bas
 // Notion: about 3 requests a second, 429 and 529 carry Retry-After. Pinned to an API version whose database object lists its properties.
 export const NOTION_VERSION = "2022-06-28";
 // write is false for the search POST, a read that a timeout must not turn into "may have been added".
-export async function notionCall(urls: ProviderUrls, token: string, method: "GET" | "POST", path: string, body?: object, write = method === "POST") {
+export async function notionCall(urls: ProviderUrls, token: string, method: "GET" | "POST" | "PATCH", path: string, body?: object, write = method === "POST" || method === "PATCH") {
   const res = await call(`${urls.notion}/v1/${path}`, { method, headers: { authorization: `Bearer ${token}`, "notion-version": NOTION_VERSION, "content-type": "application/json" }, body: body && JSON.stringify(body) }, urls.timeoutMs ?? 10_000, write, "Notion");
   if (res.status === 200) return res.body;
   if (res.status === 529) throw new ProviderError("Notion is limiting requests right now. kymavo will try again.", "quota", retryAfter(res.headers) ?? 10_000);
@@ -791,8 +839,25 @@ export async function notionDatabase(urls: ProviderUrls, token: string, database
   return { databaseId, databaseTitle: title, titleProperty };
 }
 
-/** Every other field is a text property (rich_text) of that name. */
+/** Every other field is a text property (rich_text) of that name; missing columns are added automatically when permitted. */
 export async function notionAddPage(urls: ProviderUrls, token: string, dest: { databaseId: string; titleProperty: string }, title: string, fields: Record<string, string>) {
+  const fieldKeys = Object.keys(fields).filter((k) => k !== dest.titleProperty);
+  if (fieldKeys.length > 0) {
+    const db = await notionCall(urls, token, "GET", `databases/${enc(dest.databaseId)}`, undefined, false).catch((err: unknown) => {
+      if (err instanceof ProviderError && (err.kind === "auth" || err.kind === "unavailable" || err.kind === "quota")) throw err;
+      return null;
+    });
+    const existingProps = (db?.properties ?? null) as Record<string, unknown> | null;
+    if (existingProps) {
+      const missing = fieldKeys.filter((k) => !(k in existingProps));
+      if (missing.length > 0) {
+        const patchProps = Object.fromEntries(missing.map((k) => [k, { rich_text: {} }]));
+        await notionCall(urls, token, "PATCH", `databases/${enc(dest.databaseId)}`, { properties: patchProps }, false).catch((err: unknown) => {
+          if (err instanceof ProviderError && (err.kind === "auth" || err.kind === "unavailable" || err.kind === "quota")) throw err;
+        });
+      }
+    }
+  }
   const text = (content: string) => [{ text: { content } }];
   const properties = { ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { rich_text: text(v) }])), [dest.titleProperty]: { title: text(title) } };
   const page = await notionCall(urls, token, "POST", "pages", { parent: { database_id: dest.databaseId }, properties });
@@ -820,8 +885,24 @@ export async function trelloList(urls: ProviderUrls, cred: TrelloAuth, listId: s
   return { listId, listName: String(list.name ?? listId) };
 }
 
-export async function trelloAddCard(urls: ProviderUrls, cred: TrelloAuth, listId: string, name: string, desc: string) {
-  const card = await trelloCall(urls, cred, "POST", "cards", { idList: listId, name, desc });
+export async function trelloAddCard(urls: ProviderUrls, cred: TrelloAuth, listId: string, name: string, desc: string, listName?: string) {
+  let targetListId = listId;
+  const wanted = listName?.trim();
+  if (wanted) {
+    const info = await trelloCall(urls, cred, "GET", `lists/${enc(listId)}?fields=idBoard`);
+    const idBoard = typeof info.idBoard === "string" ? info.idBoard : "";
+    if (idBoard) {
+      const boardLists = (await trelloCall(urls, cred, "GET", `boards/${enc(idBoard)}/lists?filter=open&fields=id,name`)) as unknown as { id: string; name: string }[];
+      const match = Array.isArray(boardLists) ? boardLists.find((l) => l.name.trim().toLowerCase() === wanted.toLowerCase()) : undefined;
+      if (match) {
+        targetListId = match.id;
+      } else {
+        const created = await trelloCall(urls, cred, "POST", "lists", { name: wanted, idBoard, pos: "bottom" });
+        if (typeof created.id === "string") targetListId = created.id;
+      }
+    }
+  }
+  const card = await trelloCall(urls, cred, "POST", "cards", { idList: targetListId, name, desc });
   return { cardId: String(card.id) };
 }
 

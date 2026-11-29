@@ -200,6 +200,10 @@ button.au-link, button.au-link:hover:not(:disabled) { min-height: 0; padding: 0;
   .au-main {
     padding: 20px 18px 28px;
   }
+  .au-center {
+    justify-content: flex-start;
+    padding: clamp(28px, 7vh, 56px) 0 16px;
+  }
   .au-side-wrap {
     display: none;
   }

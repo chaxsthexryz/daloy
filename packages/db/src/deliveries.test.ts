@@ -860,4 +860,57 @@ describe("Airtable, Notion and Trello", () => {
       expect(await retryDelivery(db, ana, d.id)).toBe(false);
     }
   });
+
+  it("self-organizes Notion database properties and Trello lists automatically", async () => {
+    const n = await queue("notion", { title: "GCash #123", fields: { Amount: "500.00", Reference: "REF-123" } }, "REQ-3011");
+    const t = await queue("trello", { name: "Verify receipt", desc: "REF-123", listName: "Receipts" }, "REQ-3012");
+    await deliverDue();
+    expect(await state(n.id)).toMatchObject({ state: "delivered" });
+    expect(await state(t.id)).toMatchObject({ state: "delivered" });
+    expect(fake.notion.pages[fake.notion.pages.length - 1]!.properties).toMatchObject({
+      Amount: { rich_text: [{ text: { content: "500.00" } }] },
+      Reference: { rich_text: [{ text: { content: "REF-123" } }] },
+    });
+    const receiptsList = fake.trello.boards[0]!.lists.find((l) => l.name === "Receipts");
+    expect(receiptsList).toBeDefined();
+    expect(fake.trello.cards[fake.trello.cards.length - 1]!.idList).toBe(receiptsList!.id);
+  });
+
+  it("self-organizes Google Sheets by auto-creating missing tabs and writing A1 headers once", async () => {
+    const sa = serviceAccount("sheets-org@ana.iam.gserviceaccount.com");
+    const orgSheet = fake.addSheet("sheet-org", "Workspace Ops", "Sheet1", ["sheets-org@ana.iam.gserviceaccount.com"]);
+    await saveConnection(db, key, ana, "google_sheets", {
+      account: "sheets-org@ana.iam.gserviceaccount.com",
+      credential: JSON.stringify(sa),
+      destination: { spreadsheetId: "sheet-org", tab: "Sheet1", title: "Workspace Ops" },
+    });
+    const run1 = await newRun(ana);
+    const run2 = await newRun(ana);
+    const d1 = await queueDelivery(db, {
+      userId: ana,
+      runId: run1,
+      stepId: "log_receipt",
+      provider: "google_sheets",
+      reference: "REQ-4001",
+      payload: { tab: "GCash Receipts", header: ["Date", "Sender", "Amount"], row: ["2026-11-30", "Ana", "500.00"] },
+    });
+    await deliverDue();
+    expect(await state(d1!.id)).toMatchObject({ state: "delivered", result: { sheet: "GCash Receipts", headerWritten: true } });
+
+    const d2 = await queueDelivery(db, {
+      userId: ana,
+      runId: run2,
+      stepId: "log_receipt",
+      provider: "google_sheets",
+      reference: "REQ-4002",
+      payload: { tab: "GCash Receipts", header: ["Date", "Sender", "Amount"], row: ["2026-11-30", "Ben", "750.00"] },
+    });
+    await deliverDue();
+    expect(await state(d2!.id)).toMatchObject({ state: "delivered", result: { sheet: "GCash Receipts" } });
+    expect(orgSheet.tabs.get("GCash Receipts")).toEqual([
+      ["Date", "Sender", "Amount"],
+      ["2026-11-30", "Ana", "500.00"],
+      ["2026-11-30", "Ben", "750.00"],
+    ]);
+  });
 });

@@ -158,26 +158,37 @@ export function PageHead({ crumbs, title, sub, actions, tabs }: { crumbs: { labe
   );
 }
 
-/** One automation's head (A8, A9): the name and the automation's tabs; the sidebar shows where it sits (decision 0164). */
+/** One automation's head (A8, A9): unified with Editor.tsx header chrome, status badge, segmented tabs, and actions. */
 export function WorkflowHead({ workflowId, wf, here, actions }: { workflowId: string; wf: (Workflow & { live: unknown }) | null; here: "activity" | "versions"; actions?: ReactNode }) {
   const { t } = useLanguage();
   const name = wf?.name ?? t("Automation");
+  const isLive = !!wf?.live;
+  const paused = !!wf?.pausedAt;
+  const chipLabel = paused ? "Paused" : isLive ? "Live" : "Draft";
   return (
-    <PageHead
-      crumbs={[]}
-      title={name}
-      actions={actions}
-      tabs={
-        // Nav.tsx owns AutomationTabs (Overview, Activity, Steps); Versions sits beside it until that tab is added there.
-        // On Versions no AutomationTabs entry is current, so `here` names none of its keys.
-        <div className="act-tabs">
-          <AutomationTabs id={workflowId} here={here as "activity"} overview={!!wf?.setup && !!wf.live} />
-          <nav className="tabs" aria-label={t("History")}>
-            <a href={`#/w/${workflowId}/versions`} aria-current={here === "versions" ? "page" : undefined}>{t("Versions")}</a>
-          </nav>
+    <header className="act-head act-wf-head">
+      <div className="act-wf-main">
+        <div className="act-wf-title">
+          <h1>{name}</h1>
+          {wf && (
+            <span
+              className="a7-chip act-wf-chip"
+              data-live={isLive || undefined}
+              data-live-state={paused ? "waiting" : isLive ? "done" : undefined}
+            >
+              {t(chipLabel)}
+            </span>
+          )}
         </div>
-      }
-    />
+      </div>
+      <div className="act-wf-side">
+        <div className="act-wf-tabs">
+          <AutomationTabs id={workflowId} here={here as "activity"} overview={!!wf?.setup && !!wf.live} />
+          <a href={`#/w/${workflowId}/versions`} aria-current={here === "versions" ? "page" : undefined}>{t("Versions")}</a>
+        </div>
+        {actions && <div className="act-actions">{actions}</div>}
+      </div>
+    </header>
   );
 }
 
@@ -356,8 +367,10 @@ function RunPanel({ runId, overview }: { runId: string | null; overview: string 
               ))}
             </ol>
           )}
-          <p><a href={`#/runs/${run.id}`}>{t("Open run detail")}</a></p>
-          {overview && <p><a href={overview}>{t("Back to overview")}</a></p>}
+          <div className="act-panel-actions">
+            <a className="act-button blue" href={`#/runs/${run.id}`}>{t("Open run detail")}</a>
+            {overview && <a className="act-button" href={overview}>{t("Back to overview")}</a>}
+          </div>
         </>
       )}
     </aside>
