@@ -33,57 +33,59 @@
 .a7-editor h3, .a7-kicker, .a7-node-kicker, .a7-list-kicker { font-size: var(--text-xs, 13px); font-weight: 600; letter-spacing: .04em; line-height: 16px; text-transform: uppercase; color: var(--muted); }
 .a7-editor h3 { margin: 0; }
 
-/* Header */
-.a7-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 28px 14px; background: var(--surface); border-bottom: 1px solid var(--border-soft); }
-.a7-head-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.a7-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.a7-title h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 32px; }
-.a7-chip { padding: 3px 10px; border: 1px dashed var(--a7-line); border-radius: 999px; background: var(--sunken); color: var(--a7-label); font-size: var(--text-xs, 13px); font-weight: 600; transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
-.a7-chip[data-live] { border-style: solid; border-color: var(--border); background: var(--surface); color: var(--text); }
+/* Header (Doop frames 12, 18, 19, 20): title + status pill left, Steps/Activity/Versions centered, actions right */
+.a7-head { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; min-height: 62px; padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--border-soft); flex: none; }
+.a7-head-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.a7-title { display: flex; align-items: center; flex-wrap: nowrap; gap: 10px; min-width: 0; }
+.a7-title h1 { margin: 0; min-width: 0; font-size: clamp(19px, 1.8vw, 22px); font-weight: 600; letter-spacing: -.025em; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a7-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px dashed var(--a7-line); border-radius: 999px; background: var(--sunken); color: var(--a7-label); font-size: var(--text-xs, 13px); font-weight: 600; white-space: nowrap; flex: none; transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.a7-chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--a7-ok); }
+.a7-chip[data-live] { border-style: solid; border-color: color-mix(in srgb, var(--a7-ok) 30%, var(--border-soft)); background: var(--a7-ok-bg); color: var(--a7-ok); }
 .a7-chip[data-live-state="working"], .a7-chip[data-live-state="done"] { border-color: var(--a7-ok); background: var(--a7-ok-bg); color: var(--a7-ok); }
 .a7-chip[data-live-state="problem"] { border-color: var(--a7-bad); background: var(--a7-bad-bg); color: var(--a7-bad); }
 .a7-chip[data-live-state="waiting"] { border-color: var(--a7-warn-line); background: var(--waiting, #fffbe6); color: var(--a7-warn); }
-.a7-meta { color: var(--muted); font-size: 13px; }
-.a7-head-side { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.a7-tabs { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border-soft); border-radius: 9px; background: var(--bg); }
+.a7-meta { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.a7-head-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.a7-tabs { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border-soft); border-radius: 9px; background: var(--bg); justify-self: center; }
 .a7-tabs .tabs { display: contents; }
-.a7-editor .a7-tabs a { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border: 0; border-radius: 7px; box-shadow: none; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 18px; text-decoration: none; transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+.a7-editor .a7-tabs a { display: inline-flex; align-items: center; min-height: 28px; padding: 0 11px; border: 0; border-radius: 7px; box-shadow: none; color: var(--muted); font-size: 13px; font-weight: 500; line-height: 18px; text-decoration: none; white-space: nowrap; transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
 .a7-editor .a7-tabs a[aria-current="page"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
 .a7-tabs a:hover { color: var(--text); }
 .a7-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .a7-head-side > .a7-actions { align-self: center; }
+@media (min-width: 1000px) {
+  .a7-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; }
+}
 
-/* Body */
+/* Body & Calm Full-Width Canvas */
 .a7-body { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; }
-.a7-canvas { position: relative; display: flex; flex-direction: column; gap: 12px; min-height: 60vh; padding: 20px 24px; background: radial-gradient(var(--a7-dot) 1px, transparent 1px) 0 0 / 18px 18px, var(--bg); }
-.a7-setup { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 10px 14px; border-radius: 12px; background: var(--a7-bar); color: var(--a7-bar-text); font-size: 13px; line-height: 18px; }
-.a7-setup p { margin: 0; }
-.a7-setup-count { font-weight: 600; }
-.a7-setup-bars { display: flex; gap: 4px; }
-.a7-setup-bars span { width: 22px; height: 6px; border-radius: 3px; background: var(--a7-bar-off); }
-.a7-setup-bars [data-done] { background: var(--a7-progress); }
-.a7-setup-left { flex: 1 1 12rem; color: var(--a7-bar-muted); }
-.a7-setup-action { padding: 6px 12px; border-radius: 8px; background: var(--surface); color: var(--text); font-weight: 600; text-decoration: none; }
-.a7-setup-action:focus-visible { outline-color: var(--a7-progress); }
-.a7-view { display: flex; align-self: flex-end; padding: 3px; gap: 2px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-card); }
-.a7-tools-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
-.a7-editor .a7-panel-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--border-soft); border-radius: 9px; background: var(--surface); box-shadow: var(--shadow-card); color: var(--text); font-size: var(--text-xs, 13px); font-weight: 500; }
-.a7-kbd { padding: 1px 6px; border: 1px solid var(--border-soft); border-radius: 5px; background: var(--sunken); color: var(--muted); font-family: var(--font-sans); font-size: var(--text-xs, 13px); font-weight: 500; line-height: 1.2; }
+.a7-canvas { position: relative; display: flex; flex-direction: column; gap: 12px; min-height: 60vh; padding: 0; background: var(--surface); }
+.a7-flow { flex: 1; min-height: 420px; width: 100%; height: 100%; }
+.a7-flow .react-flow { --xy-background-color: transparent; --xy-background-pattern-color: color-mix(in srgb, var(--a7-dot) 55%, transparent); background: transparent; }
+.a7-list-wrap { position: relative; flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 28px 24px 88px; overflow-y: auto; }
+.a7-canvas-panel { margin: 0 !important; }
+.a7-bottom-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.a7-list-wrap > .a7-bottom-bar { margin-top: auto; padding-top: 12px; }
+.a7-view { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-card); }
 .a7-editor .a7-view button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; box-shadow: none; color: var(--muted); }
 .a7-editor .a7-view button[aria-pressed="true"] { background: var(--accent-tint); color: var(--text); }
-.a7-flow { flex: 1; min-height: 360px; margin: 0 -24px -20px; }
-.a7-flow .react-flow { --xy-background-color: transparent; --xy-background-pattern-color: var(--a7-dot); background: transparent; }
-/* "+ Add a step at the end" under the list, as in the Paper list frame. */
+/* "+ Add a step at the end" */
 .a7-editor .a7-add { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; border: 1px dashed var(--a7-line); border-radius: 12px; background: var(--surface); box-shadow: none; color: var(--a7-label); }
 .a7-editor .a7-add:hover:not(:disabled) { border-color: var(--accent); background: var(--surface); color: var(--text); }
-.a7-zoom { display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-card); }
-.a7-editor .a7-zoom button { min-height: 28px; min-width: 30px; padding: 0 6px; border: 0; background: transparent; font-size: 16px; font-weight: 400; }
+.a7-zoom { display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-card); }
+.a7-editor .a7-zoom button { min-height: 30px; min-width: 30px; padding: 0 6px; border: 0; border-radius: 7px; background: transparent; font-size: 15px; font-weight: 500; box-shadow: none; }
 .a7-editor .a7-zoom .a7-fit { margin-left: 4px; padding: 0 8px; border-left: 1px solid var(--border-soft); border-radius: 0; font-size: var(--text-xs, 13px); font-weight: 600; color: var(--a7-label); }
 .a7-zoom-level { min-width: 44px; padding: 0 6px; color: var(--a7-label); font-size: var(--text-xs, 13px); font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 
-/* Nodes and edges */
-.a7-node { position: relative; gap: 4px; padding: 11px 13px; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--surface); color: var(--text); font-size: var(--text-xs, 13px); line-height: 18px; box-shadow: var(--shadow-card); transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease); }
-.a7-node:hover { border-color: var(--border); }
+/* Calm 300px Step Cards (Frames 12, 20) */
+.a7-node.a7-card-node { position: relative; display: flex; flex-direction: row; align-items: center; gap: 12px; width: 300px; min-height: 66px; padding: 12px 14px; border: 1px solid var(--border-soft); border-radius: 14px; background: var(--surface); color: var(--text); font-size: var(--text-xs, 13px); line-height: 18px; box-shadow: none; transition: border-color var(--dur-fast) var(--ease); }
+.a7-node.a7-card-node:hover { border-color: var(--border); }
+.a7-card-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--sunken); }
+.a7-card-icon[data-tint] { border-color: transparent; background: var(--accent-tint); }
+.a7-card-body { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; gap: 1px; }
+.a7-card-kicker { font-size: var(--text-xs, 13px); line-height: 17px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a7-card-kicker.a7-when { color: var(--muted); }
+.a7-node.a7-card-node .node-title { font-size: 14px; font-weight: 600; line-height: 19px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .a7-node.run-idle { border-style: dashed; border-color: var(--run-idle); }
 .a7-node.run-skipped { border-style: dashed; border-color: var(--run-idle); background: var(--sunken); }
 .a7-node.run-done { border-color: var(--a7-ok); background: var(--a7-ok-bg); }
@@ -91,10 +93,6 @@
 .a7-node.run-working .node-status { color: var(--a7-ok); }
 .a7-node.run-needs_you, .a7-node.run-waiting { border-color: var(--a7-warn-line); background: var(--waiting, #fffbe6); }
 .a7-node.run-problem { border-color: var(--a7-bad); background: var(--a7-bad-bg); }
-.a7-node .node-title { font-size: 14px; font-weight: 600; line-height: 19px; }
-.a7-node .node-summary { color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
-.a7-node-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-.a7-node-row .a7-node-kicker { flex: 1 1 auto; min-width: 0; overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 .a7-node-note { flex: none; color: var(--muted); font-size: var(--text-xs, 13px); line-height: 16px; white-space: nowrap; }
 .a7-when { color: var(--accent); }
 .a7-warn { color: var(--a7-warn); font-weight: 600; }
@@ -102,9 +100,11 @@
 /* A turned-off step (decision 0097): grey and dashed, with "Turned off" in words so colour is not the only signal. */
 .a7-node.node-off { border-style: dashed; background: var(--sunken); color: var(--muted); }
 .a7-node.node-off .node-title { color: var(--muted); }
-.a7-node.node-off .node-app svg, .a7-node.node-off .node-app img { filter: grayscale(1); opacity: 0.6; }
-.react-flow__node.selected .a7-node { border: 2px solid var(--accent); padding: 10px 12px; box-shadow: 0 0 0 4px var(--accent-tint); }
-.react-flow__node.selected .a7-node .a7-node-kicker { color: var(--accent); }
+.a7-node.node-off .a7-card-icon svg, .a7-node.node-off .a7-card-icon img { filter: grayscale(1); opacity: 0.6; }
+.react-flow__node.selected .a7-node.a7-card-node,
+.a7-node.a7-card-node.a7-ai-new,
+.a7-node.a7-card-node.a7-ai-changed { border: 1.5px solid var(--accent); padding: 11.5px 13.5px; box-shadow: none; }
+.a7-ai-pill { flex: none; padding: 2px 8px; border-radius: 999px; font-size: var(--text-xs, 13px); font-weight: 600; background: var(--accent-tint); color: var(--accent); }
 /* Connection dots (U2): hidden until the step is selected, then 8px blue dots with a 2px white ring. A wider invisible ring is the grab area. */
 .a7-node .react-flow__handle { visibility: hidden; width: 8px; height: 8px; min-width: 0; min-height: 0; box-sizing: content-box; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent); }
 .a7-node .react-flow__handle::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
@@ -112,12 +112,13 @@
 .react-flow__node.selected .a7-node .react-flow__handle-bottom.connectable { cursor: crosshair; }
 .a7-drop path { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 5; }
 .a7-drop rect { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 5; }
-.react-flow__edge-path.a7-edge { stroke: var(--a7-line); stroke-width: 2; }
+.react-flow__edge-path.a7-edge { stroke: var(--a7-line); stroke-width: 1.5; }
 .a7-branch { position: absolute; padding: 1px 8px; border-radius: 999px; background: var(--a7-grey-bg); color: var(--a7-label); font-size: var(--text-xs, 13px); font-weight: 600; line-height: 16px; white-space: nowrap; pointer-events: none; }
 .a7-branch:is([data-branch="approved"], [data-branch="true"], [data-branch="done"]) { background: var(--a7-ok-bg); color: var(--a7-ok); }
 .a7-branch:is([data-branch="rejected"], [data-branch="false"], [data-branch="invalid"], [data-branch="taken"], [data-branch="not_found"], [data-branch="failed"]) { background: var(--a7-bad-bg); color: var(--a7-bad); }
 .a7-branch-text:is([data-branch="approved"], [data-branch="true"], [data-branch="done"]) { color: var(--a7-ok); }
 .a7-branch-text:is([data-branch="rejected"], [data-branch="false"], [data-branch="invalid"], [data-branch="taken"], [data-branch="not_found"], [data-branch="failed"]) { color: var(--a7-bad); }
+.a7-canvas-hint { flex-basis: 100%; margin-top: 6px; text-align: center; color: var(--muted); font-size: var(--text-xs, 13px); font-weight: 500; pointer-events: none; }
 
 /* Accessible list */
 .a7-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -200,18 +201,14 @@
   /* The console shell lets a page grow with its content; the editor instead fills the window (minus the shell's 10px frame
      padding and 1px border each side), so the canvas fills it and the side panel scrolls on its own with its footer pinned. */
   .console-shell .shell-frame > .a7-editor { flex: none; height: calc(100dvh - 22px); }
-  .a7-body { grid-template-columns: minmax(0, 1fr) 360px; }
+  .a7-body { grid-template-columns: minmax(0, 1fr); }
+  .a7-body.has-drawer { grid-template-columns: minmax(0, 1fr) 360px; }
   .a7-canvas { min-height: 0; }
-  .a7-body:has(> .a7-side[data-folded]) { grid-template-columns: minmax(0, 1fr) 44px; }
   .a7-side { position: relative; display: flex; min-height: 0; border-left: 1px solid var(--border-soft); background: var(--surface); }
   .a7-side > .a7-panel { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; border-top: 0; }
-  /* The fold toggle sits on the panel's left edge; folded, the panel is a 44px strip holding only the toggle. */
-  .a7-editor .a7-fold { display: grid; place-items: center; position: absolute; top: 18px; left: -16px; z-index: 6; width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--a7-label); font-size: 18px; line-height: 1; }
-  .a7-side[data-folded] .a7-fold { left: 5px; }
 }
 @media (min-width: 1280px) {
-  .a7-body { grid-template-columns: minmax(0, 1fr) 420px; }
-  .a7-body:has(> .a7-side[data-folded]) { grid-template-columns: minmax(0, 1fr) 44px; }
+  .a7-body.has-drawer { grid-template-columns: minmax(0, 1fr) 420px; }
 }
 @media (max-width: 599.98px) {
   .a7-head { padding: 16px 16px 14px; }
@@ -238,10 +235,10 @@
 .a7-editor .a7-insert { display: grid; place-items: center; position: absolute; width: 24px; height: 24px; min-height: 0; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--accent); font-size: 16px; line-height: 1; cursor: pointer; pointer-events: all; }
 .a7-insert:hover { background: var(--accent-tint); }
 /* Visible add stubs below leaf nodes and open branch exits without inflating node layout height. */
-.a7-exit-adds { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: max-content; max-width: 260px; pointer-events: all; }
-.a7-exit-adds::before { content: ""; position: absolute; bottom: 100%; left: 50%; width: 1.5px; height: 6px; background: var(--a7-line); transform: translateX(-50%); pointer-events: none; }
-.a7-editor .a7-leaf-add { display: grid; place-items: center; width: 22px; height: 22px; min-height: 0; padding: 0; border: 1px dashed var(--a7-line); border-radius: 50%; background: var(--surface); color: var(--accent); font-size: 15px; line-height: 1; cursor: pointer; }
-.a7-editor .a7-leaf-add:hover { border-style: solid; border-color: var(--accent); background: var(--accent-tint); }
+.a7-exit-adds { position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: max-content; max-width: 280px; pointer-events: all; }
+.a7-exit-adds::before { content: ""; position: absolute; bottom: 100%; left: 50%; width: 1.5px; height: 12px; background: var(--a7-line); transform: translateX(-50%); pointer-events: none; }
+.a7-editor .a7-leaf-add { display: grid; place-items: center; width: 26px; height: 26px; min-height: 0; padding: 0; border: 1px solid var(--border-soft); border-radius: 50%; background: var(--surface); color: var(--muted); font-size: 16px; line-height: 1; box-shadow: var(--shadow-card); cursor: pointer; }
+.a7-editor .a7-leaf-add:hover { border-color: var(--accent); background: var(--accent-tint); color: var(--accent); }
 .a7-editor .a7-branch-add { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 9px; border: 1px dashed var(--a7-line); border-radius: 999px; background: var(--surface); color: var(--a7-label); font-size: var(--text-xs, 13px); font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; }
 .a7-editor .a7-branch-add:hover { border-style: solid; border-color: var(--accent); background: var(--accent-tint); color: var(--accent); }
 .a7-editor .a7-branch-add:is([data-branch="approved"], [data-branch="true"], [data-branch="done"]) { border-color: var(--a7-ok); background: var(--a7-ok-bg); color: var(--a7-ok); }

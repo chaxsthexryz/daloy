@@ -216,4 +216,5 @@ export const editorTranslations: Record<string, string> = {
   "Redo (Ctrl+Y)": "I-redo (Ctrl+Y)",
   "Explain in simpler words": "Ipaliwanag sa mas simpleng salita",
   "Uses 1 AI action": "Gagamit ng 1 AI action",
+  "Click a step to change it": "Pumindot ng hakbang para baguhin ito",
 };

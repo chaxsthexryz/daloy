@@ -254,10 +254,10 @@ export function connectSteps(draft: Draft, from: string, on: string | undefined,
   return { draft: { ...draft, edges: edges.sort((a, b) => order.get(a.from)! - order.get(b.from)!) } };
 }
 
-export const NODE_W = 256;
-const COL = 292;
-const DEFAULT_H = 88;
-const ROW_GAP = 82; // DEFAULT_H + ROW_GAP = 170px default spacing with room for exit add stubs and branch pills
+export const NODE_W = 300;
+const COL = 344;
+const DEFAULT_H = 66;
+const ROW_GAP = 54;
 
 export type MeasuredSizes = Record<string, { width?: number; height?: number }>;
 
@@ -385,7 +385,7 @@ export function layout(draft: Draft, measured?: MeasuredSizes): Record<string, {
 }
 
 /** context: the draft's trigger, for a step's destination line. chosen: the destination picked in Apps (a channel, a sheet, a list). */
-export type StepNodeData = { step?: Step; trigger?: Draft["trigger"]; context?: Draft["trigger"]; steps?: readonly Step[]; chosen?: string; branches?: readonly string[]; hasFailedEdge?: boolean; status?: NodeState };
+export type StepNodeData = { step?: Step; trigger?: Draft["trigger"]; context?: Draft["trigger"]; steps?: readonly Step[]; chosen?: string; branches?: readonly string[]; hasFailedEdge?: boolean; status?: NodeState; aiBadge?: "new" | "changed" };
 export type RunEdgeData = { state: EdgeState };
 /** What a run says about the diagram (see runFlow). Without it the diagram is drawn plain, as in the editor with no run. */
 export type FlowState = { nodes: Record<string, NodeState>; edges: Record<string, EdgeState> };

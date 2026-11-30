@@ -1,25 +1,21 @@
 import "./editor.css";
 import { useLanguage } from "./Language";
-import { canSendAlone, definitionSchema, destination, lintDefinition, markText, stepBranches, stepEntry, stepLabel, STEP_NOTE_MAX, triggerEntry, triggerLabel, type FormField, type ReadinessReport, type Step, type StepErrorPolicy, type Trigger } from "@daloy/engine";
+import { canSendAlone, definitionSchema, destination, markText, stepBranches, stepEntry, stepLabel, STEP_NOTE_MAX, triggerEntry, triggerLabel, type FormField, type ReadinessReport, type Step, type StepErrorPolicy, type Trigger } from "@daloy/engine";
 import { OUTSIDE_STEPS } from "@daloy/engine";
 import { AppMark } from "./AppMark";
-import { Background, ReactFlow, type NodeChange } from "@xyflow/react";
+import { Background, Panel, ReactFlow, type NodeChange } from "@xyflow/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AskAi } from "./AiDraft";
-import { ChatTest } from "./ChatTest";
 import { FormEmbed } from "./FormEmbed";
 import { shareable, ShareSheet } from "./SharePanel";
 import { api, checkWorkflowReadiness, FINISHED, type Run, type RunSummary, type Version, type Workflow } from "./api";
-import { DropLine, editorEdgeTypes, editorNodeTypes, flowAriaLabels, ZoomBar } from "./FlowCanvas";
-import { RunResult, StatePill, StepAttempt, useRun } from "./Runs";
+import { DropLine, editorEdgeTypes, editorNodeTypes, FlowAutoFit, flowAriaLabels, ZoomBar } from "./FlowCanvas";
+import { StepAttempt, useRun } from "./Runs";
 import { ADDABLE, addStep, blankDraft, canMove, connectSteps, duplicateStep, moveStep, readCopiedStep, removeStep, setDisabled, toFlow, type AddableType, type ConnectError, type Draft } from "./lib/graph";
 import { record, redo, startHistory, undo } from "./lib/history";
 import { Popover, Sheet, useMedia, usePhone } from "./Sheet";
 import { chosenFor, insertables, nextPaths, upstreamIds, openExits, setupLeft, unconnectedNodes, type ConnInfo } from "./lib/editor";
-import { warningForLanguage } from "./lib/ai-build";
 import { isLiveRunFinished, LIVE_RUN_EVENT, type LiveRunChange } from "./lib/live-runs";
 import { runFlow } from "./lib/run-flow";
-import { ago } from "./lib/states";
 import { AutomationTabs } from "./Nav";
 import { pushToast } from "./Toast";
 import { DocTemplatePicker } from "./DocTemplatePicker";
@@ -30,7 +26,7 @@ import { EmailSource } from "./EmailSource";
 import { GoogleTriggerSettings } from "./GoogleTriggerSettings";
 import { MailboxTriggerSettings } from "./MailboxTriggerSettings";
 import { RecordTriggerSettings } from "./RecordTriggerSettings";
-import { ExplainSheet, SampleTest, TurnOnSheet } from "./Guide";
+import { ExplainSheet, TurnOnSheet } from "./Guide";
 import { MonitorTriggerSettings } from "./MonitorTriggerSettings";
 import { testState, type SampleResult } from "./lib/guide";
 import { parseSample, variableGroups } from "./lib/variables";
@@ -42,16 +38,6 @@ const wasExplained = (id: string) => {
     return localStorage.getItem(explainedKey(id)) === "1";
   } catch {
     return false; // storage can be blocked; the dialog then shows again, which is harmless
-  }
-};
-
-/** Whether the side panel is folded to a strip, kept per viewer (U2). Storage can be blocked, so a failed read means open. */
-const PANEL_KEY = "daloy.editor.panel";
-const panelFolded = () => {
-  try {
-    return localStorage.getItem(PANEL_KEY) === "collapsed";
-  } catch {
-    return false;
   }
 };
 
@@ -71,7 +57,7 @@ function connectReason(e: ConnectError, t: (source: string, values?: Record<stri
   return t("Pick one of this step's branches.");
 }
 
-const PANEL_STEPS_FIT = { maxZoom: 1, minZoom: 0.25, padding: { top: "20px", right: "20px", bottom: "64px", left: "20px" } } as const;
+const PANEL_STEPS_FIT = { maxZoom: 1, minZoom: 0.25, padding: { top: "36px", right: "24px", bottom: "84px", left: "24px" } } as const;
 
 type Catalog = { schemas: Record<string, JsonSchema>; branches: Record<string, string[]>; sms?: boolean };
 type Loaded = Workflow & { trigger: { id: string; type: string; webhookPath: string | null; legacySignatureAt?: string | null } | null; live: Version | null; latest: Version | null };
@@ -162,7 +148,6 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   const [clip, setClip] = useState<{ type: AddableType; config: Step["config"]; note?: string } | null>(null);
   // Connect mode from the right-click menu: the next step clicked becomes where this path leads.
   const [connecting, setConnecting] = useState<{ from: string; on?: string } | null>(null);
-  const [folded, setFolded] = useState(panelFolded);
   // The step whose line in the test result to scroll to once "Test this step" has a result.
   const [testFocus, setTestFocus] = useState<string | null>(null);
   const fitRef = useRef<(() => void) | null>(null);
@@ -177,11 +162,6 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [payload, setPayload] = useState("{}");
-  // The reference of the run whose trigger data is the sample, after "Test with this data" on a run page (T2).
-  const [fromRun, setFromRun] = useState<string | null>(null);
-  const [mode, setMode] = useState<"mock" | "ai" | "live">("mock");
-  // stepId -> a test choice as JSON text ("" = the default outcome), so a <select> can hold it.
-  const [choices, setChoices] = useState<Record<string, string>>({});
   const [runId, setRunId] = useState<string | null>(null);
   const { run } = useRun(runId);
   const [liveRuns, setLiveRuns] = useState<RunSummary[]>([]);
@@ -223,7 +203,6 @@ export function Editor({ id, from }: { id: string; from?: string }) {
             (x) => {
               if (x.workflowId !== id) return;
               setPayload(JSON.stringify(x.triggerPayload ?? {}, null, 2));
-              setFromRun(x.reference ?? x.id.slice(0, 8));
             },
             () => setMessage({ kind: "error", text: t("Couldn't load that run's data, so the sample data is the usual example.") }),
           );
@@ -345,15 +324,11 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     setTestFocus(null);
   }, [run, runId, testFocus]);
   const flow = useMemo(() => toFlow(draft, selected, run ? runFlow(draft, run) : undefined, language, measured), [draft, selected, run, language, measured]);
-  // Advice only (decision 0033): a draft that does not parse yet is a work in progress, so it gets no checks.
-  const warnings = useMemo(() => {
-    const parsed = definitionSchema.safeParse(draft);
-    return parsed.success ? lintDefinition(parsed.data) : [];
-  }, [draft]);
   const apps = useMemo(() => (connected ? setupLeft(draft, connected) : []), [draft, connected]);
   const missingApp = new Map(apps.filter((a) => !a.connected).flatMap((a) => a.steps.map((s) => [s, a.label] as const)));
   const chosen = useMemo(() => chosenFor(draft, conns), [draft, conns]);
   const unconnected = useMemo(() => (connected ? unconnectedNodes(draft, connected, mailReady) : new Map<string, string>()), [draft, connected, mailReady]);
+  const tailId = [...draft.steps].reverse().find((s) => !draft.edges.some((e) => e.from === s.id))?.id;
   const nodes = flow.nodes.map((n) => ({
     ...n,
     ...(measured[n.id] && { measured: measured[n.id] }),
@@ -363,6 +338,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
       needsApp: unconnected.get(n.id),
       chosen: chosen.get(n.id),
       openExits: openExits(draft, n.id),
+      showHint: !selected && (draft.steps.length === 0 ? n.id === "trigger" : n.id === tailId),
       onAdd: (on: string | undefined, at: Point) => setMenu(n.id === "trigger" ? { at } : { after: n.id, on, at }),
     },
   }));
@@ -381,7 +357,6 @@ export function Editor({ id, from }: { id: string; from?: string }) {
       }
       if (c.type === "select" && c.selected) {
         setSelected(c.id);
-        setFolded(false); // selecting a step opens a folded panel
       }
       if (c.type === "remove" && c.id !== "trigger") {
         update(removeStep(draft, c.id));
@@ -419,14 +394,13 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     }
   };
   // liveStep: "Try this step for real" sends that one step and fakes the rest (decision 0110).
-  const testRun = (testMode: typeof mode = mode, liveStep?: string) =>
+  const testRun = (testMode: "mock" | "ai" | "live" = "mock", liveStep?: string) =>
     act("Test run", async () => {
-      const chosenOutcomes = Object.fromEntries(draft.steps.flatMap((s) => (choices[s.id] && s.id !== liveStep ? [[s.id, JSON.parse(choices[s.id]!) as unknown]] : [])));
       const r = await api<{ id: string; duplicate?: boolean; mode?: string }>("POST", `/workflows/${id}/test-runs`, {
         definition: draft,
         payload: parsedPayload(),
         mode: testMode,
-        choices: testMode === "live" ? {} : liveStep ? { ...chosenOutcomes, [liveStep]: { live: true } } : chosenOutcomes,
+        choices: testMode === "live" || !liveStep ? {} : { [liveStep]: { live: true } },
       });
       setDirty(false);
       setRunId(r.id);
@@ -435,36 +409,10 @@ export function Editor({ id, from }: { id: string; from?: string }) {
       // act() shows a returned string as the result message.
       if (r.duplicate) return t("This event key already ran, so nothing ran now. Showing the earlier {mode} test run; change the event id to test again.", { mode: t({ mock: "mocked", ai: "real AI only", live: "live" }[r.mode ?? "mock"] ?? "mocked") });
     });
-  const runLive = () =>
-    window.confirm(t("Run the live version now? It sends real email and calls real services.")) &&
-    act("Run", async () => {
-      const r = await api<{ id: string }>("POST", `/workflows/${id}/runs`, { payload: parsedPayload() });
-      setRunId(r.id);
-    });
 
   if (!wf || !catalog) return <main className="page a7-loading">{message ? <p role="alert">{message.text}</p> : <p>{t("Loading…")}</p>}</main>;
 
   const step = draft.steps.find((s) => s.id === selected);
-  const addInlineResource = async (name: string) => {
-    const created = await api<{ id: string; active: boolean }>("POST", "/resources", { name });
-    setFirstResource((prev) => prev ?? created.id);
-    setReadinessTick((n) => n + 1);
-    if (draft.trigger.type === "form" || draft.trigger.type === "sub_workflow") {
-      const resourceFields = (draft.trigger.config.fields ?? []).filter((f) => f.type === "resource").map((f) => f.name);
-      if (resourceFields.length > 0) {
-        try {
-          const parsed = JSON.parse(payload) as Record<string, unknown>;
-          for (const field of resourceFields) {
-            const cur = parsed[field];
-            if (!cur || cur === "a resource id from the Resources page") parsed[field] = created.id;
-          }
-          setPayload(JSON.stringify(parsed, null, 2));
-        } catch {
-          setPayload(samplePayload(draft.trigger, created.id));
-        }
-      }
-    }
-  };
   const test = testState(JSON.stringify(draft), sample, sample ? (sampleRun?.id === sample.runId ? sampleRun.state : null) : null);
   const closeExplain = () => {
     setShowExplain(false);
@@ -488,11 +436,9 @@ export function Editor({ id, from }: { id: string; from?: string }) {
         : activeLiveRun.state === "succeeded"
           ? "done"
           : "working";
-  const missing = apps.filter((a) => !a.connected);
   const select = (next: string | null) => {
     setSelected(next);
     setNoteOpen(false);
-    if (next) setFolded(false);
   };
   const editStep = (config: unknown) => {
     let nextConfig = config;
@@ -544,14 +490,6 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     update(r.draft);
     select(r.id);
     setMenu(null);
-  };
-  const fold = (next: boolean) => {
-    setFolded(next);
-    try {
-      localStorage.setItem(PANEL_KEY, next ? "collapsed" : "open");
-    } catch {
-      /* storage blocked: the choice lasts until the page reloads */
-    }
   };
   // Under 1000px the step opens in a sheet (a <dialog>): closing the dialog runs its onClose, which clears the selection.
   const closeButton = (
@@ -671,7 +609,6 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     if (key === "escape") {
       if (connecting) cancelConnect();
       else if (selected && wide) select(null);
-      else if (wide) fold(!folded);
       else return false;
       return true;
     }
@@ -910,6 +847,37 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     </>
   );
 
+  const drawerOpen = Boolean(selected && wide);
+
+  const bottomToolbar = (showZoom: boolean) => (
+    <div className="a7-bottom-bar">
+      <div className="a7-undo" role="group" aria-label={t("Undo and redo")}>
+        <span className="a7-undo-pair">
+          <button type="button" className="a7-icon-btn" aria-label={t("Undo")} title={t("Undo (Ctrl+Z)")} onClick={() => stepHistory("undo")} disabled={history.past.length === 0}>
+            <Undo />
+          </button>
+          <button type="button" className="a7-icon-btn" aria-label={t("Redo")} title={t("Redo (Ctrl+Y)")} onClick={() => stepHistory("redo")} disabled={history.future.length === 0}>
+            <Redo />
+          </button>
+        </span>
+      </div>
+      {showZoom && <ZoomBar />}
+      <div className="a7-view" role="group" aria-label={t("Show steps as")}>
+        <button type="button" aria-pressed={view === "diagram"} onClick={() => setView("diagram")}>
+          {t("Diagram")}
+        </button>
+        <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
+          {t("List")}
+        </button>
+      </div>
+      {note && (
+        <span className="a7-note" aria-live="polite">
+          {note}
+        </span>
+      )}
+    </div>
+  );
+
   return (
     <main className="a7-editor">
       <header className="a7-head">
@@ -917,112 +885,27 @@ export function Editor({ id, from }: { id: string; from?: string }) {
           <div className="a7-title">
             <h1>{wf.name}</h1>
             <span className="a7-chip" data-live={isLive || undefined} data-live-state={isLive && liveState !== "idle" ? liveState : undefined}>
+              {isLive && <i className="a7-chip-dot" aria-hidden="true" />}
               {t(isLive ? "Live" : "Draft")}
             </span>
-            <span className="a7-meta status" aria-live="polite">
-              {status}
-              {wf.live && !wf.latest?.published && t(" · version {version} is live", { version: wf.live.version })}
-            </span>
+            {dirty && (
+              <span className="a7-meta status" aria-live="polite">
+                {status}
+              </span>
+            )}
           </div>
         </div>
+        <div className="a7-tabs">
+          <AutomationTabs id={id} here="steps" overview={!!wf.setup && !!wf.live} />
+          <a href={`#/w/${id}/versions`}>{t("Versions")}</a>
+        </div>
         <div className="a7-head-side">
-          {/* Steps, Activity and Versions as one segmented control beside the actions, as in the Console Blocks mock (decision 0164). */}
-          <div className="a7-tabs">
-            <AutomationTabs id={id} here="steps" overview={!!wf.setup && !!wf.live} />
-            <a href={`#/w/${id}/versions`}>{t("Versions")}</a>
-          </div>
-          {/* Keep global workflow actions pinned in the desktop header regardless of panel fold state. */}
           {wide && actions}
         </div>
       </header>
-      <div className="a7-body">
+      <div className={drawerOpen ? "a7-body has-drawer" : "a7-body"}>
         <section className="a7-canvas" aria-label={t("Automation diagram. Tab to a step and press Enter to select it, Delete to remove it.")}>
           {!wide && actions}
-          {missing.length > 0 && (
-            <div className="a7-setup">
-              <p className="a7-setup-count">{t("{done} of {total} apps connected", { done: apps.length - missing.length, total: apps.length })}</p>
-              <span className="a7-setup-bars" aria-hidden="true">
-                {apps.map((a) => (
-                  <span key={a.provider} data-done={a.connected || undefined} />
-                ))}
-              </span>
-              <p className="a7-setup-left">{t("Left: connect {apps}", { apps: missing.map((a) => t(a.label)).join(", ") })}</p>
-              <a className="a7-setup-action" href="#/apps">
-                {t("Connect {app}", { app: t(missing[0]!.label) })}
-              </a>
-            </div>
-          )}
-          {wf.live && !wf.pausedAt && (
-            <div className="a7-live-bar" data-state={liveState}>
-              <span className="a7-live-dot" aria-hidden="true" />
-              <span className="a7-live-text">
-                {liveState === "working"
-                  ? t("Running live now…")
-                  : liveState === "done"
-                    ? t("Live run succeeded")
-                    : liveState === "problem"
-                      ? t("Live run failed")
-                      : liveState === "waiting"
-                        ? t(activeLiveRun?.needsReview || activeLiveRun?.state === "needs_review" ? "Live run needs your review" : "Live run is waiting")
-                        : t("Listening for live events")}
-              </span>
-              {activeLiveRun && (
-                <span className="a7-live-actions">
-                  <button
-                    type="button"
-                    className="quiet"
-                    onClick={() => {
-                      select(null);
-                      fold(false);
-                      setTimeout(showRun, 0);
-                    }}
-                  >
-                    {t("View logs")}
-                  </button>
-                  <button type="button" className="quiet" onClick={() => setRunId(null)}>
-                    {t("Clear")}
-                  </button>
-                </span>
-              )}
-            </div>
-          )}
-          <div className="a7-tools">
-          <div className="a7-undo" role="group" aria-label={t("Undo and redo")}>
-            <span className="a7-undo-pair">
-              <button type="button" className="a7-icon-btn" aria-label={t("Undo")} title={t("Undo (Ctrl+Z)")} onClick={() => stepHistory("undo")} disabled={history.past.length === 0}>
-                <Undo />
-              </button>
-              <button type="button" className="a7-icon-btn" aria-label={t("Redo")} title={t("Redo (Ctrl+Y)")} onClick={() => stepHistory("redo")} disabled={history.future.length === 0}>
-                <Redo />
-              </button>
-            </span>
-            <span className="a7-note" aria-live="polite">
-              {note}
-            </span>
-          </div>
-          <div className="a7-tools-right">
-            {wide && (
-              <button
-                type="button"
-                className="a7-panel-toggle"
-                aria-expanded={!folded}
-                title={t(folded ? "Show panel (Esc)" : "Hide panel (Esc)")}
-                onClick={() => fold(!folded)}
-              >
-                <span>{t(folded ? "Show panel" : "Hide panel")}</span>
-                <kbd className="a7-kbd" aria-hidden="true">Esc</kbd>
-              </button>
-            )}
-            <div className="a7-view" role="group" aria-label={t("Show steps as")}>
-              <button type="button" aria-pressed={view === "diagram"} onClick={() => setView("diagram")}>
-                {t("Diagram")}
-              </button>
-              <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
-                {t("List")}
-              </button>
-            </div>
-          </div>
-          </div>
           {view === "diagram" ? (
             <div
               className="a7-flow"
@@ -1095,123 +978,37 @@ export function Editor({ id, from }: { id: string; from?: string }) {
                 fitViewOptions={PANEL_STEPS_FIT}
               >
                 <Background gap={18} size={1.5} />
-                <ZoomBar />
+                <FlowAutoFit triggerKey={`${view}:${drawerOpen}:${draft.steps.length}`} fitOptions={PANEL_STEPS_FIT} />
+                <Panel position="bottom-left" className="a7-canvas-panel">
+                  {bottomToolbar(true)}
+                </Panel>
               </ReactFlow>
             </div>
           ) : (
-            <StepList draft={draft} selected={selected} onSelect={select} onMove={move} chosen={chosen} />
-          )}
-          {/* The list (and a phone, and an empty flow) adds at the end; the diagram adds from a connection, a dot or a right click. */}
-          {(phone || view === "list" || draft.steps.length === 0) && (
-            <button type="button" className="a7-add" onClick={(e) => setMenu({ ...(tail && { after: tail.id }), at: below(e.currentTarget) })}>
-              <span aria-hidden="true">+</span> {t("Add a step at the end")}
-            </button>
+            <div className="a7-list-wrap">
+              <StepList draft={draft} selected={selected} onSelect={select} onMove={move} chosen={chosen} />
+              {(phone || draft.steps.length === 0 || view === "list") && (
+                <button type="button" className="a7-add" onClick={(e) => setMenu({ ...(tail && { after: tail.id }), at: below(e.currentTarget) })}>
+                  <span aria-hidden="true">+</span> {t("Add a step at the end")}
+                </button>
+              )}
+              {bottomToolbar(false)}
+            </div>
           )}
         </section>
-        <div className="a7-side" data-folded={(wide && folded) || undefined}>
-          {wide && (
-            <button type="button" className="a7-fold" aria-expanded={!folded} aria-controls={folded ? undefined : "a7-panel"} aria-label={t(folded ? "Show the side panel" : "Hide the side panel")} onClick={() => fold(!folded)}>
-              <span aria-hidden="true">{folded ? "‹" : "›"}</span>
-            </button>
-          )}
-          {!(wide && folded) && (
+        {drawerOpen && (
+          <div className="a7-side">
             <aside className="a7-panel" id="a7-panel" aria-label={t("Side panel")}>
               {message && (
                 <p role={message.kind === "error" ? "alert" : "status"} className={`message ${message.kind}`}>
                   {message.text}
                 </p>
               )}
-              {selected && wide ? (
-                <>
-                  {inspector}
-                  {drawerFoot(() => select(null))}
-                </>
-              ) : (
-                <>
-                  {warnings.length > 0 && (
-                    <section className="a7-checks" aria-labelledby="checks-heading">
-                      <h2 id="checks-heading">{t("Check before publishing")}</h2>
-                      <ul>
-                        {warnings.map((w) => (
-                          <li key={w}>{warningForLanguage(w, language)}</li>
-                        ))}
-                      </ul>
-                    </section>
-                  )}
-                  <SampleTest draft={draft} apps={apps} readiness={readiness} test={test} run={sampleRun} busy={busy} onTry={() => void testRun("mock")} onAddResource={addInlineResource} />
-                  <ChatTest workflowId={id} draft={draft} onRun={(r) => { setRunId(r); setDirty(false); void reload(); }} />
-                  <div className="a7-ai">
-                    <AskAi
-                      workflowId={id}
-                      draft={draft}
-                      onApply={(d) => {
-                        update(d);
-                        select(null);
-                        setPayload(samplePayload(d.trigger, firstResource));
-                      }}
-                    />
-                  </div>
-                  <details className="a7-test-settings" open={fromRun !== null}>
-                    <summary>{t("Test settings")}</summary>
-                    <div className="field">
-                      <label htmlFor="payload">{t("Sample trigger data (JSON)")}</label>
-                      <textarea id="payload" rows={5} value={payload} onChange={(e) => setPayload(e.target.value)} spellCheck={false} />
-                      {fromRun && <p className="muted hint" role="status">{t("Sample data from request {reference}. Values hidden as [secret] stay hidden.", { reference: fromRun })}</p>}
-                    </div>
-                    <div className="field">
-                      <label htmlFor="test-mode">{t("Test calls")}</label>
-                      <select id="test-mode" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
-                        <option value="mock">{t("Mocked: nothing is sent and no model is called")}</option>
-                        <option value="ai">{t("Real AI only: the model is called, everything else is mocked")}</option>
-                        <option value="live">{t("Live: real HTTP, email, AI, approval emails and connected apps")}</option>
-                      </select>
-                    </div>
-                    {mode !== "live" && <TestChoices steps={draft.steps} choices={choices} onChange={setChoices} />}
-                    <div className="actions">
-                      <button type="button" onClick={() => void testRun()} disabled={busy || draft.steps.length === 0}>
-                        {t("Test run draft")}
-                      </button>
-                      <button type="button" onClick={runLive} disabled={busy || !wf.live}>
-                        {t("Run live version")}
-                      </button>
-                    </div>
-                  </details>
-                  {run && (
-                    <section className="a7-test" aria-labelledby="run-heading">
-                      <h2 id="run-heading">{t(run.test ? "Run" : "Live run log")}</h2>
-                      <RunResult run={run} />
-                      <p>
-                        <a href={`#/runs/${run.id}`}>{t("Open this run in the run history")}</a>
-                      </p>
-                    </section>
-                  )}
-                  {wf.live && (
-                    <section className="a7-live-logs" aria-labelledby="live-logs-heading">
-                      <h2 id="live-logs-heading">{t("Live logs")}</h2>
-                      {liveRuns.length === 0 ? (
-                        <p className="muted hint">{t("No live runs yet. Send a real event to see it run here.")}</p>
-                      ) : (
-                        <ul className="a7-live-list">
-                          {liveRuns.map((r) => (
-                            <li key={r.id} className={r.id === runId ? "is-active" : undefined}>
-                              <button type="button" className="quiet a7-live-pick" onClick={() => setRunId(r.id)}>
-                                <StatePill run={r} />
-                                <span className="a7-live-when">{ago(r.createdAt, Date.now(), language)}</span>
-                              </button>
-                              <a className="a7-live-open" href={`#/runs/${r.id}`}>
-                                {t("Full log")}
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </section>
-                  )}
-                </>
-              )}
+              {inspector}
+              {drawerFoot(() => select(null))}
             </aside>
-          )}
-        </div>
+          </div>
+        )}
       </div>
       {!wide && selected && (
         <Sheet className="a7-drawer-sheet" title={t(selected === "trigger" ? "Edit the trigger" : "Edit step")} onClose={() => select(null)}>
@@ -1936,38 +1733,6 @@ function TriggerPanel({ trigger, wf, onChange }: { trigger: Trigger; wf: Loaded;
         </div>
       )}
     </section>
-  );
-}
-
-const OUTSIDE = new Set(["http", "email", "approval", "sheets", "drive", "slack", "outlook", "teams", "telegram", "sms", "calendar", "airtable", "notion", "trello", "meta_reply", "whatsapp_reply", "shopify_create_product", "shopify_update_product", "lalamove", "discord", "google_docs", "read_spreadsheet", "browser", "read_page"]);
-
-/** Per-step outcomes for a mocked or AI-only test run: a classify label, an approval decision, or a failure. */
-function TestChoices({ steps, choices, onChange }: { steps: Step[]; choices: Record<string, string>; onChange: (c: Record<string, string>) => void }) {
-  const { t } = useLanguage();
-  const options = (s: Step): [string, string][] => [
-    ...(s.type === "ai" && s.config.task === "classify" ? Object.keys(s.config.labels ?? {}).map((l): [string, string] => [JSON.stringify({ label: l }), t("label {label}", { label: l })]) : []),
-    ...(s.type === "approval" ? ["approved", "rejected", "timeout"].map((d): [string, string] => [JSON.stringify({ decision: d }), t(d)]) : []),
-    ...(OUTSIDE.has(s.type) ? (["retryable", "permanent"] as const).map((f): [string, string] => [JSON.stringify({ fail: f }), t("fail ({kind})", { kind: t(f) })]) : []),
-  ];
-  const choosable = steps.filter((s) => options(s).length > 0);
-  if (choosable.length === 0) return null;
-  return (
-    <fieldset>
-      <legend>{t("Test outcomes")}</legend>
-      {choosable.map((s) => (
-        <div className="row" key={s.id}>
-          <label htmlFor={`choice-${s.id}`}>{s.id}</label>
-          <select id={`choice-${s.id}`} value={choices[s.id] ?? ""} onChange={(e) => onChange({ ...choices, [s.id]: e.target.value })}>
-            <option value="">{t(s.type === "approval" ? "approved (default)" : s.type === "ai" ? "model or mock (default)" : "succeeds (default)")}</option>
-            {options(s).map(([v, label]) => (
-              <option key={v} value={v}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-      ))}
-    </fieldset>
   );
 }
 

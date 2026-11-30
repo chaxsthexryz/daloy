@@ -2,8 +2,8 @@ import { translate, type Language } from "./lib/locale";
 import { useLanguage } from "./Language";
 import { destination, stepEntry, triggerEntry, triggerLabel, markText, type Step } from "@daloy/engine";
 import { AppMark } from "./AppMark";
-import { BaseEdge, Background, Controls, EdgeLabelRenderer, getBezierPath, getSmoothStepPath, Handle, Panel, Position, ReactFlow, useReactFlow, useViewport, type ConnectionLineComponentProps, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
-import { useEffect, useMemo, useState } from "react";
+import { BaseEdge, Background, Controls, EdgeLabelRenderer, getBezierPath, getSmoothStepPath, Handle, Position, ReactFlow, useNodesInitialized, useReactFlow, useViewport, type ConnectionLineComponentProps, type Edge, type EdgeProps, type FitViewOptions, type Node, type NodeProps } from "@xyflow/react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toFlow, type Draft, type RunEdgeData, type StepNodeData } from "./lib/graph";
 import { runFlow, STATUS, type FlowRun } from "./lib/run-flow";
 
@@ -103,19 +103,23 @@ export type EditorNodeData = StepNodeData & {
   needsApp?: string;
   openExits?: { on?: string }[];
   onAdd?: (on: string | undefined, at: { x: number; y: number }) => void;
+  showHint?: boolean;
 };
 
 function EditorTriggerNode({ data }: NodeProps<Node<EditorNodeData, "trigger">>) {
   const { t, language } = useLanguage();
   const entry = triggerEntry(data.trigger!.type);
   return (
-    <div className={nodeClass("node a7-node trigger-node", data.status)}>
-      <span className="a7-node-row">
-        <span className="a7-node-kicker a7-when node-app"><AppMark decorative mark={entry.mark} name={markText(entry, language)} size={24} />{t("When")}</span>
-        {data.needsApp && <span className="a7-node-note a7-warn">{t("Connect {app}", { app: data.needsApp })}</span>}
+    <div className={nodeClass("node a7-node a7-card-node trigger-node", data.status)}>
+      <span className="a7-card-icon" data-tint aria-hidden="true">
+        <AppMark decorative mark={entry.mark} name={markText(entry, language)} size={20} />
       </span>
-      <span className="node-title">{triggerLabel(data.trigger!.type, language)}</span>
-      <Status status={data.status} />
+      <span className="a7-card-body">
+        <span className="a7-card-kicker a7-when">{t("When")}</span>
+        <span className="node-title">{triggerLabel(data.trigger!.type, language)}</span>
+        <Status status={data.status} />
+      </span>
+      {data.needsApp && <span className="a7-node-note a7-warn">{t("Connect {app}", { app: t(data.needsApp) })}</span>}
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
       {!!data.openExits?.length && data.onAdd && (
         <div className="a7-exit-adds nodrag nopan">
@@ -131,6 +135,7 @@ function EditorTriggerNode({ data }: NodeProps<Node<EditorNodeData, "trigger">>)
           >
             <span aria-hidden="true">+</span>
           </button>
+          {data.showHint && <span className="a7-canvas-hint">{t("Click a step to change it")}</span>}
         </div>
       )}
     </div>
@@ -142,21 +147,23 @@ function EditorStepNode({ data }: NodeProps<Node<EditorNodeData, "step">>) {
   const step = data.step!;
   const entry = stepEntry(step.type);
   return (
-    <div className={nodeClass(`node a7-node${data.needsApp ? " a7-needs-app" : ""}${step.disabled ? " node-off" : ""}`, data.status)}>
+    <div className={nodeClass(`node a7-node a7-card-node${data.needsApp ? " a7-needs-app" : ""}${step.disabled ? " node-off" : ""}${data.aiBadge ? ` a7-ai-${data.aiBadge}` : ""}`, data.status)}>
       <Handle type="target" position={Position.Top} isConnectableStart={false} />
-      <span className="a7-node-row">
-        <span className="a7-node-kicker node-app">
-          <AppMark decorative mark={entry.mark} name={markText(entry, language)} size={24} />
-          {data.index} · {entry.app ? entry.app[language] : t("kymavo")}
-        </span>
+      <span className="a7-card-icon" aria-hidden="true">
+        <AppMark decorative mark={entry.mark} name={markText(entry, language)} size={20} />
       </span>
-      <span className="node-title">{entry.action[language]}</span>
-      {step.note && <span className="node-note">{step.note}</span>}
-      <span className="node-summary">{whereLine(step, data, language)}</span>
-      <span className="a7-node-note node-id">{step.id}</span>
-      {step.disabled && <span className="a7-node-note node-off-tag">{t("Turned off")}</span>}
-      {data.needsApp && <span className="a7-node-note a7-warn">{t("Connect {app}", { app: t(data.needsApp) })}</span>}
-      <Status status={data.status} />
+      <span className="a7-card-body">
+        <span className="a7-card-kicker">{entry.app ? entry.app[language] : t("kymavo")}</span>
+        <span className="node-title">{entry.action[language]}</span>
+        <Status status={data.status} />
+      </span>
+      {data.aiBadge && (
+        <span className={`a7-ai-pill ${data.aiBadge}`}>
+          {t(data.aiBadge === "new" ? "New" : "Changed")}
+        </span>
+      )}
+      {!data.aiBadge && step.disabled && <span className="a7-node-note node-off-tag">{t("Turned off")}</span>}
+      {!data.aiBadge && !step.disabled && data.needsApp && <span className="a7-node-note a7-warn">{t("Connect {app}", { app: t(data.needsApp) })}</span>}
       {data.branches ? (
         data.branches.map((b, i) => (
           <Handle key={b} id={b} type="source" position={Position.Bottom} title={t("Drag from here to connect {branch}", { branch: t(b) })} style={{ left: `${((i + 1) / (data.branches!.length + 1)) * 100}%` }} />
@@ -191,6 +198,9 @@ function EditorStepNode({ data }: NodeProps<Node<EditorNodeData, "step">>) {
               {exit.on ? `+ ${t(exit.on)}` : <span aria-hidden="true">+</span>}
             </button>
           ))}
+          {data.showHint && !data.branches && !data.hasFailedEdge && (
+            <span className="a7-canvas-hint">{t("Click a step to change it")}</span>
+          )}
         </div>
       )}
     </div>
@@ -246,7 +256,7 @@ export function DropLine({ fromX, fromY, toX, toY }: ConnectionLineComponentProp
   return (
     <g className="a7-drop">
       <path d={`M${fromX},${fromY} L${toX},${toY}`} />
-      <rect x={toX - 130} y={toY} width={260} height={60} rx={10} />
+      <rect x={toX - 150} y={toY} width={300} height={64} rx={14} />
     </g>
   );
 }
@@ -254,13 +264,51 @@ export function DropLine({ fromX, fromY, toX, toY }: ConnectionLineComponentProp
 export const editorNodeTypes = { trigger: EditorTriggerNode, step: EditorStepNode };
 export const editorEdgeTypes = { editor: EditorEdge };
 
-/** Zoom out, the zoom level, zoom in and fit, in the canvas's bottom-right corner. */
+/** Keeps React Flow diagram centered and fitted when switching views, resizing, or opening/closing drawers. */
+export function FlowAutoFit({ triggerKey, fitOptions }: { triggerKey: string; fitOptions: FitViewOptions }) {
+  const { fitView } = useReactFlow();
+  const initialized = useNodesInitialized();
+  const lastSize = useRef<{ w: number; h: number } | null>(null);
+
+  useEffect(() => {
+    if (!initialized) return;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        void fitView(fitOptions);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [initialized, triggerKey, fitView, fitOptions]);
+
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>(".react-flow");
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (!rect || rect.width === 0 || rect.height === 0) return;
+      const prev = lastSize.current;
+      if (prev && Math.abs(prev.w - rect.width) < 4 && Math.abs(prev.h - rect.height) < 4) return;
+      lastSize.current = { w: rect.width, h: rect.height };
+      requestAnimationFrame(() => void fitView(fitOptions));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fitView, fitOptions]);
+
+  return null;
+}
+
+/** Zoom out, zoom level, zoom in, and fit pill for the bottom-left toolbar. */
 export function ZoomBar() {
   const { t } = useLanguage();
   const { zoomIn, zoomOut, fitView } = useReactFlow();
   const { zoom } = useViewport();
   return (
-    <Panel position="bottom-right" className="a7-zoom">
+    <div className="a7-zoom">
       <button type="button" aria-label={t("Zoom Out")} onClick={() => void zoomOut()}>
         <span aria-hidden="true">−</span>
       </button>
@@ -272,12 +320,12 @@ export function ZoomBar() {
         type="button"
         className="a7-fit"
         onClick={() =>
-          void fitView({ maxZoom: 1, minZoom: 0.25, padding: { top: "20px", right: "20px", bottom: "64px", left: "20px" } })
+          void fitView({ maxZoom: 1, minZoom: 0.25, padding: { top: "36px", right: "24px", bottom: "84px", left: "24px" } })
         }
       >
         {t("Fit")}
       </button>
-    </Panel>
+    </div>
   );
 }
 
