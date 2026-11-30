@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { registerOwner } from "./workspace";
+import { holdButton, registerOwner } from "./workspace";
 
 const VALUE = "sk-synthetic-secret-value-9021";
 
@@ -41,7 +41,7 @@ test("Secrets: add, replace, delete, and the value never shows", async ({ page }
   await page.getByRole("button", { name: "Delete shop_hook" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete shop_hook?" });
   await expect(dialog).toContainText("the value cannot be recovered");
-  await dialog.getByRole("button", { name: "Delete secret" }).click();
+  await holdButton(page, dialog.getByRole("button", { name: "Delete secret" }));
   await expect(page.getByRole("cell", { name: "shop_hook", exact: true })).toHaveCount(0);
   await expect(page.getByText("1 saved")).toBeVisible();
 

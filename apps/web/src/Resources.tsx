@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { useLanguage } from "./Language";
 import { countResources } from "./lib/advanced";
+import { ShimmerText } from "./motion-brew";
 import { Sheet } from "./Sheet";
 
 export type Resource = { id: string; name: string; label?: string | null; active: boolean; createdAt: string };
@@ -81,7 +82,7 @@ export function ResourcesPage({ embedded = false }: { embedded?: boolean } = {})
       </form>
       <p role="alert" className="wk-note bad" hidden={!error}>{error}</p>
       {list === null ? (
-        <p className="wk-sub" role="status">{t("Loading…")}</p>
+        <p className="wk-sub" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
       ) : list.length === 0 ? (
         <p className="wk-sub">{t("No resources yet.")}</p>
       ) : (

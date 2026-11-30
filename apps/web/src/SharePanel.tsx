@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { FormField, Trigger } from "@daloy/engine";
 import { FormEmbed } from "./FormEmbed";
 import { useLanguage } from "./Language";
+import { CopyMorphButton } from "./motion-brew";
 import { Sheet } from "./Sheet";
 
 /** What the Share sheet needs: the workflow slug, the published trigger, its row id (the form link) and its webhook path. */
@@ -21,7 +22,6 @@ const CloseIcon = () => (
 function Copyable({ label, value, rows }: { label: string; value: string; rows?: number }) {
   const { t } = useLanguage();
   const [state, setState] = useState<"copied" | "manual" | null>(null);
-  const copy = () => navigator.clipboard.writeText(value).then(() => setState("copied"), () => setState("manual"));
   return (
     <div className="e5-share-field">
       <label className="e5-sr-only" htmlFor={`share-${label}`}>
@@ -47,14 +47,15 @@ function Copyable({ label, value, rows }: { label: string; value: string; rows?:
             onFocus={(e) => e.target.select()}
           />
         )}
-        <button
-          type="button"
+        <CopyMorphButton
+          value={value}
+          label={t("Copy")}
+          copiedLabel={t("Copied")}
+          ariaLabel={t("Copy {what}", { what: label })}
           className="e5-share-copy-btn"
-          onClick={() => void copy()}
-          aria-label={t("Copy {what}", { what: label })}
-        >
-          {t("Copy")}
-        </button>
+          onCopied={() => setState("copied")}
+          onManual={() => setState("manual")}
+        />
       </div>
       {state === "copied" && (
         <span className="e5-share-desc" role="status">

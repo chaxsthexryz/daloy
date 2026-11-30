@@ -13,16 +13,16 @@
   --text: #0f131a;
   --muted: #5b6372;
   --border: #d1d5df;
-  --accent: #0b66ff;
+  --accent: #0f131a;
   --on-accent: #ffffff;
   --danger: #c92a2a;
   --ok: #15803d;
   --warn: #685500;
-  --focus: #0b66ff;
+  --focus: #0f131a;
   --sunken: #f4f5f7;
   --border-soft: #e6e8ee;
-  --accent-hover: #0052d9;
-  --accent-tint: #eef4ff;
+  --accent-hover: #27272a;
+  --accent-tint: #f4f5f7;
   --disabled-bg: #f4f5f7;
   --disabled-fg: #4b5563;
   --disabled-border: #d1d5df;
@@ -37,18 +37,18 @@
   --on-done: #15803d;
   --waiting: #fffbe6;
   --on-waiting: #685500;
-  --needs-you: #0b66ff;
+  --needs-you: #0f131a;
   --on-needs-you: #ffffff;
   --problem: #fff1f1;
   --on-problem: #c92a2a;
-  --working: #eef4ff;
+  --working: #f4f5f7;
   --on-working: #0f131a;
 
   /* Run lines & edges (contrast >= 3:1). */
   --run-path: #15803d;
   --run-failed: #c92a2a;
   --run-wait: #ca8a04;
-  --run-working: #0b66ff;
+  --run-working: #0f131a;
   --run-idle: #9ca3af;
 
   /* Type */
@@ -118,9 +118,9 @@
   --border-strong: #d1d5df;
   --fg: #0f131a;
   --fg-muted: #5b6372;
-  --blue: #0b66ff;
-  --blue-deep: #0052d9;
-  --blue-soft: #eef4ff;
+  --blue: #0f131a;
+  --blue-deep: #27272a;
+  --blue-soft: #f4f5f7;
   --red: #c92a2a;
   --red-soft: #fff1f1;
   --green: #15803d;
@@ -144,16 +144,16 @@
   --text: #fafafa;
   --muted: #a1a1aa;
   --border: #3f3f46;
-  --accent: #5c9cff;
-  --on-accent: #091020;
+  --accent: #fafafa;
+  --on-accent: #09090b;
   --danger: #fca5a5;
   --ok: #6ee7b7;
   --warn: #fde047;
-  --focus: #5c9cff;
+  --focus: #fafafa;
   --sunken: #181a20;
   --border-soft: #27272a;
-  --accent-hover: #8cb9ff;
-  --accent-tint: #17233b;
+  --accent-hover: #e4e4e7;
+  --accent-tint: #1f222a;
   --disabled-bg: #1f222a;
   --disabled-fg: #c4c7d1;
   --disabled-border: #3f3f46;
@@ -167,23 +167,23 @@
   --on-done: #6ee7b7;
   --waiting: #332c0a;
   --on-waiting: #fde047;
-  --needs-you: #5c9cff;
-  --on-needs-you: #091020;
+  --needs-you: #fafafa;
+  --on-needs-you: #09090b;
   --problem: #3a1718;
   --on-problem: #fca5a5;
-  --working: #17233b;
+  --working: #1f222a;
   --on-working: #fafafa;
 
   --run-path: #6ee7b7;
   --run-failed: #fca5a5;
   --run-wait: #facc15;
-  --run-working: #5c9cff;
+  --run-working: #fafafa;
   --run-idle: #71717a;
 
   --shadow-card: 0 1px 3px rgb(0 0 0 / 0.25);
   --shadow-overlay: 0 12px 36px rgb(0 0 0 / 0.55);
 
-  /* Studio Cobalt Dark counterparts */
+  /* Studio Monochrome Dark counterparts */
   --sidebar-bg: #0d0e12;
   --daylight-bg: #111216;
   --subtle: #181a20;
@@ -192,9 +192,9 @@
   --border-strong: #3f3f46;
   --fg: #fafafa;
   --fg-muted: #a1a1aa;
-  --blue: #5c9cff;
-  --blue-deep: #8cb9ff;
-  --blue-soft: #17233b;
+  --blue: #fafafa;
+  --blue-deep: #e4e4e7;
+  --blue-soft: #1f222a;
   --red: #fca5a5;
   --red-soft: #3a1718;
   --green: #6ee7b7;
@@ -226,8 +226,8 @@ h1 { font-size: var(--text-xl); font-weight: var(--weight-bold); line-height: va
 h2 { font-size: var(--text-xl); font-weight: var(--weight-bold); line-height: var(--leading-snug); letter-spacing: var(--tracking-heading); margin: var(--space-6) 0 var(--space-3); }
 h3 { font-size: var(--text-lg); font-weight: var(--weight-bold); line-height: var(--leading-snug); margin: var(--space-5) 0 var(--space-1); }
 p { margin: 0 0 var(--space-3); }
-a { color: var(--accent); font-weight: var(--weight-medium); text-underline-offset: 3px; transition: color var(--dur-fast) var(--ease); }
-a:hover { color: var(--accent-hover); }
+a { color: var(--text); font-weight: var(--weight-medium); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; transition: color var(--dur-fast) var(--ease), text-decoration-color var(--dur-fast) var(--ease); }
+a:hover { color: var(--text); text-decoration-color: var(--text); }
 .muted { color: var(--muted); }
 .hint { font-size: var(--text-sm); }
 code, pre { font-family: var(--font-mono); font-size: var(--text-sm); }
@@ -455,7 +455,7 @@ details summary::-webkit-details-marker { display: none; }
 
 /* Parts the mockups do not show. Same recipe: --surface fill, --border-width line, --radius-md, token sizes. */
 .brand { display: flex; align-items: center; gap: var(--space-2); }
-.rail-brand { color: var(--blue, #0b66ff); }
+.rail-brand { color: var(--text); }
 .row .field { flex: 1 1 12rem; }
 .row > button { margin-bottom: var(--space-3); }
 .check { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-sm); }

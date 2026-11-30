@@ -4,6 +4,7 @@ import { useLanguage } from "./Language";
 import { canSendAlone, definitionSchema, destination, formatDuration, markText, stepBranches, stepEntry, stepLabel, STEP_NOTE_MAX, triggerEntry, triggerLabel, type FormField, type ReadinessReport, type Step, type StepErrorPolicy, type Trigger } from "@daloy/engine";
 import { OUTSIDE_STEPS } from "@daloy/engine";
 import { AppMark } from "./AppMark";
+import { motion, useReducedMotion } from "motion/react";
 import { Background, Panel, ReactFlow, type NodeChange } from "@xyflow/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FormEmbed } from "./FormEmbed";
@@ -17,7 +18,7 @@ import { ConfirmSheet, Popover, Sheet, useMedia, usePhone } from "./Sheet";
 import { chosenFor, insertables, nextPaths, upstreamIds, openExits, setupLeft, unconnectedNodes, type ConnInfo } from "./lib/editor";
 import { isLiveRunFinished, LIVE_RUN_EVENT, type LiveRunChange } from "./lib/live-runs";
 import { runFlow } from "./lib/run-flow";
-import { AutomationTabs } from "./Nav";
+import { PillTabs } from "./motion-brew";
 import { pushToast } from "./Toast";
 import { DocTemplatePicker } from "./DocTemplatePicker";
 import { BrowserActions } from "./BrowserActions";
@@ -1184,14 +1185,20 @@ export function Editor({ id, from }: { id: string; from?: string }) {
         </span>
       </div>
       {showZoom && <ZoomBar />}
-      <div className="a7-view" role="group" aria-label={t("Show steps as")}>
-        <button type="button" aria-pressed={view === "diagram"} onClick={() => setView("diagram")}>
-          {t("Diagram")}
-        </button>
-        <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
-          {t("List")}
-        </button>
-      </div>
+      <PillTabs
+        mode="group"
+        label={t("Show steps as")}
+        className="a7-view"
+        pillRadius={7}
+        stretch={0.2}
+        blur={0}
+        value={view}
+        onValueChange={(v) => setView(v as "diagram" | "list")}
+        items={[
+          { id: "diagram", label: t("Diagram") },
+          { id: "list", label: t("List") },
+        ]}
+      />
       {note && (
         <span className="a7-note" aria-live="polite">
           {note}
@@ -1215,10 +1222,20 @@ export function Editor({ id, from }: { id: string; from?: string }) {
             {dirty ? status : isLive && wf.live ? t("Live version {version}", { version: wf.live.version }) : t("Your draft")}
           </p>
         </div>
-        <div className="a7-tabs">
-          <AutomationTabs id={id} here="steps" overview={!!wf.setup && !!wf.live} />
-          <a href={`#/w/${id}/versions`}>{t("Versions")}</a>
-        </div>
+        <PillTabs
+          mode="nav"
+          label={t("This automation")}
+          className="a7-tabs"
+          pillRadius={7}
+          stretch={0.2}
+          blur={0}
+          value="steps"
+          items={[
+            { id: "steps", label: t("Steps"), href: `#/w/${id}` },
+            { id: "activity", label: t("Activity"), href: `#/w/${id}/runs` },
+            { id: "versions", label: t("Versions"), href: `#/w/${id}/versions` },
+          ]}
+        />
         <div className="a7-head-side">
           {wide && actions}
         </div>
@@ -1917,6 +1934,8 @@ const MENU_ICON_PATHS: Record<MenuIcon, string> = {
 
 /** The right-click and More actions menu (O1/O2): arrow keys, Home and End move, Enter picks, Escape closes. */
 function ContextMenu({ label, at, items, onClose }: { label: string; at: Point; items: MenuItem[]; onClose: () => void }) {
+  const [hovered, setHovered] = useState<string | null>(null);
+  const reduceMotion = !!useReducedMotion();
   const arrows = (e: React.KeyboardEvent<HTMLElement>) => {
     const list = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")];
     const i = list.indexOf(document.activeElement as HTMLElement);
@@ -1927,14 +1946,24 @@ function ContextMenu({ label, at, items, onClose }: { label: string; at: Point; 
   };
   return (
     <Popover title={label} hideTitle at={at} className="e5-menu-popover" onClose={onClose}>
-      <ul role="menu" aria-label={label} onKeyDown={arrows}>
+      <ul role="menu" aria-label={label} onKeyDown={arrows} onPointerLeave={() => setHovered(null)}>
         {items.map((item) => (
-          <li key={item.label} role="none">
+          <li key={item.label} role="none" style={{ position: "relative" }}>
             {item.dividerBefore && <div className="e5-menu-divider" role="separator" />}
+            {hovered === item.label && !reduceMotion && (
+              <motion.span
+                layoutId="editor-menu-bg"
+                className="mb-menu-row-bg"
+                aria-hidden="true"
+                transition={{ type: "spring", stiffness: 520, damping: 36 }}
+              />
+            )}
             <button
               type="button"
               role="menuitem"
               className={item.danger ? "is-danger" : undefined}
+              onPointerEnter={() => setHovered(item.label)}
+              onFocus={() => setHovered(item.label)}
               onClick={(e) => {
                 e.currentTarget.closest("dialog")?.close();
                 item.run();

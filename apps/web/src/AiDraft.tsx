@@ -6,6 +6,7 @@ import { AppMark } from "./AppMark";
 import { api, ApiError, type Workflow } from "./api";
 import { diffDraftSteps, type AiBadgeKind, type DiffSummaryRow } from "./lib/ai-diff";
 import type { Draft } from "./lib/graph";
+import { ShimmerText } from "./motion-brew";
 
 type DraftReply = { name: string; summary: string; definition: Draft };
 type Line = { who: "you" | "ai" | "error"; text: string; changes?: DiffSummaryRow[]; applied?: boolean; undone?: boolean };
@@ -174,7 +175,7 @@ export function AskAi({ workflowId, draft, onApply }: { workflowId: string; draf
           <textarea id="ask-ai" rows={2} value={request} onChange={(e) => setRequest(e.target.value)} maxLength={2000} placeholder={t("Wait one day before the email, and send me a summary.")} />
         </div>
         <div className="ed-ai-actions">
-          <button disabled={busy || !request.trim()}>{busy ? t("Thinking…") : t("Send")}</button>
+          <button disabled={busy || !request.trim()}>{busy ? <ShimmerText text={t("Thinking…")} as="span" /> : t("Send")}</button>
           {lines.length > 0 && (
             <button type="button" className="quiet ed-ai-clear" onClick={clearChat} disabled={busy}>
               {t("Clear chat")}

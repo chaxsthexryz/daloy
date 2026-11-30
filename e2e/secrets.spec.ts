@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { holdButton } from "./workspace";
 
 const PASSWORD = "e2e test password 1";
 const VALUE = "sk-never-show-me-0123456789";
@@ -44,6 +45,6 @@ test("an owner adds, replaces and deletes a secret and its value never shows", a
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("cell", { name: "shop_hook", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Delete shop_hook" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete secret" }).click();
+  await holdButton(page, page.getByRole("dialog").getByRole("button", { name: "Delete secret" }));
   await expect(page.getByRole("cell", { name: "shop_hook", exact: true })).toHaveCount(0);
 });

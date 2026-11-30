@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { joinAs, registerOwner } from "./workspace";
+import { holdButton, joinAs, registerOwner } from "./workspace";
 
 // C3: the Knowledge page. Owner and operator add drafts with a base price and named rules, publish a numbered version,
 // and an edit after that shows "not published" without touching the version in use. Same flow at 390 px and desktop,
@@ -65,6 +65,7 @@ for (const [viewport, size] of [["390 px", { width: 390, height: 844 }], ["deskt
         await page.getByRole("button", { name: w.save }).click();
         await expect(page.getByRole("listitem").filter({ hasText: "Check-in hours" })).toContainText("3:00 PM / 11:00 AM");
         await page.getByRole("listitem").filter({ hasText: "Check-in hours" }).getByRole("button", { name: "Delete Check-in hours" }).click();
+        await holdButton(page, page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }));
         await expect(page.getByRole("listitem").filter({ hasText: "Check-in hours" })).toHaveCount(0);
       }
 

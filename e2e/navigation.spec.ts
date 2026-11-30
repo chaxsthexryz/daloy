@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { holdButton } from "./workspace";
 
 // N4d: New automation from the top, search and state filters, drafts apart with Delete, the Activity table on desktop and
 // run errors without step ids. Nothing leaves the machine: the failing step is a number check on a missing value.
@@ -56,8 +57,8 @@ test("an owner starts from the top button, narrows the list, deletes a draft and
   await expect(rows).toHaveCount(1);
   await rows.first().getByRole("button").click();
   await expect(page.getByRole("link", { name: "Continue setup" })).toHaveAttribute("href", /#\/a\//);
-  page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Delete" }).click();
+  await holdButton(page, page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }));
   await expect(rows).toHaveCount(0);
   expect(await (await page.request.get("/workflows")).json()).toHaveLength(2);
   await page.getByRole("button", { name: "Clear filters" }).click();

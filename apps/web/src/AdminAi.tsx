@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { WorkspaceRow } from "./Admin";
 import { api } from "./api";
 import { useLanguage } from "./Language";
+import { ShimmerText } from "./motion-brew";
 
 type Thinking = "off" | "low" | "medium" | "high";
 type Preset = { label: string; defaultModel: string; needsKey: boolean; models: { id: string; free: boolean; note: string }[] };
@@ -27,7 +28,7 @@ export function AdminAiTab({ rows, onSaved, onError }: { rows: WorkspaceRow[]; o
   }, []);
   return (
     <>
-      {ai === null ? <p className="wk-sub" role="status">{t("Loading…")}</p> : <SharedModel key={`${ai.current.preset}:${ai.current.model}:${ai.current.thinking}`} ai={ai} onSaved={(next) => { setAi(next); onSaved(); }} />}
+      {ai === null ? <p className="wk-sub" role="status"><ShimmerText text={t("Loading…")} as="span" /></p> : <SharedModel key={`${ai.current.preset}:${ai.current.model}:${ai.current.thinking}`} ai={ai} onSaved={(next) => { setAi(next); onSaved(); }} />}
       <section className="wk-card" aria-label={t("Thinking per workspace")}>
         <h2 className="wk-card-head"><b>{t("Thinking per workspace")}</b><span>{t("Overrides the shared level for one workspace. A workspace with its own key sets its own.")}</span></h2>
         <div className="ad-scroll">

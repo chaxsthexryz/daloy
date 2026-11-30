@@ -7,6 +7,7 @@ import { ResourcesPage } from "./Resources";
 import "./activity.css";
 import { longDate } from "./lib/activity";
 import { ampm, byDay } from "./lib/agenda";
+import { ShimmerText } from "./motion-brew";
 
 type BookingGuest = {
   channel: "messenger" | "instagram" | "email" | "telegram" | "whatsapp";
@@ -210,7 +211,7 @@ export function BookingsPage({ initialTab = "calendar", canManageRooms = false }
         <section className="act-card act-agenda" aria-labelledby="agenda-h">
           <h2 id="agenda-h">{t("Day agenda")}</h2>
           {list === null ? (
-            <p className="act-muted" role="status">{t("Loading…")}</p>
+            <p className="act-muted" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
           ) : list.length === 0 ? (
             <p className="act-muted">
               <Text>No bookings yet. They appear when an automation's booking step books a resource.</Text>{" "}

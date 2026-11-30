@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { useLanguage } from "./Language";
 import { countActiveTokens, isToday, shortDate, shortTime, tokenStatus } from "./lib/advanced";
+import { CopyMorphButton, ShimmerText } from "./motion-brew";
 import { ConfirmSheet, Sheet, usePhone } from "./Sheet";
 
 type Token = { id: string; name: string; createdAt: string; lastUsedAt: string | null; revokedAt: string | null; scopes: string[]; expiresAt: string | null };
@@ -49,17 +50,10 @@ export function TokensPage() {
     }
     setDialog(null);
   };
-  const copy = async () => {
-    if (!created) return;
-    try {
-      await navigator.clipboard.writeText(created.token);
-      setCopied(t("Copied"));
-    } catch {
-      // No clipboard permission (for example on plain http): select the text so Ctrl+C works.
-      const box = tokenBox.current;
-      if (box) getSelection()?.selectAllChildren(box);
-      setCopied(t("Select the token and copy it with Ctrl+C."));
-    }
+  const onCopyManual = () => {
+    const box = tokenBox.current;
+    if (box) getSelection()?.selectAllChildren(box);
+    setCopied(t("Select the token and copy it with Ctrl+C."));
   };
 
   const active = list ? countActiveTokens(list) : null;
@@ -91,7 +85,14 @@ export function TokensPage() {
             <p><b>{t("Copy the token now. You will not see it again.")}</b> {t("kymavo keeps only a hash, so a lost token cannot be recovered. Create a new one instead.")}</p>
             <div className="wk-copyrow">
               <pre className="wk-token" ref={tokenBox} aria-label={t("New token")}>{created.token}</pre>
-              <button type="button" className="wk-button blue" onClick={() => void copy()}>{t("Copy token")}</button>
+              <CopyMorphButton
+                value={created.token}
+                label={t("Copy token")}
+                copiedLabel={t("Copied")}
+                className="wk-button blue"
+                onCopied={() => setCopied(t("Copied"))}
+                onManual={onCopyManual}
+              />
             </div>
             <p className="wk-muted">{t("Access: {scopes}. {expiry}.", { scopes: scopeText(created.scopes), expiry: expiry(created.expiresAt) })}</p>
             {copied && <p className="wk-muted wk-copied">{copied}</p>}
@@ -101,7 +102,7 @@ export function TokensPage() {
       <section className="wk-card" aria-label={t("Your tokens")}>
         <h2 className="wk-card-head"><b>{t("Your tokens")}</b><span>{t("The token value is never shown again after it is created.")}</span></h2>
         {list === null ? (
-          <p className="wk-body wk-sub" role="status">{t("Loading…")}</p>
+          <p className="wk-body wk-sub" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
         ) : list.length === 0 ? (
           <p className="wk-body wk-sub">{t("None yet.")}</p>
         ) : (

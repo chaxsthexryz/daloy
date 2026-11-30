@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { useLanguage } from "./Language";
 import type { Role } from "./Team";
 
@@ -92,6 +93,8 @@ export function CommandPalette({
   onClose: () => void;
 }) {
   const { t } = useLanguage();
+  const still = !!useReducedMotion();
+  const hlId = useId();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -142,7 +145,15 @@ export function CommandPalette({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="cmd-dialog motion-dialog" role="dialog" aria-modal="true" aria-label={t("Quick jump")}>
+      <motion.div
+        className="cmd-dialog motion-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Quick jump")}
+        initial={still ? false : { opacity: 0, scale: 0.97, y: -4 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={still ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 32 }}
+      >
         <div className="cmd-search">
           <svg className="cmd-search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M20.9999 21.0002L16.6599 16.6602M19 11C19 15.4183 15.4183 19 11 19C6.58172 19 3 15.4183 3 11C3 6.58172 6.58172 3 11 3C15.4183 3 19 6.58172 19 11Z" />
@@ -166,28 +177,39 @@ export function CommandPalette({
           {filtered.length === 0 ? (
             <p className="cmd-empty">{t("No matching pages.")}</p>
           ) : (
-            filtered.map((item, index) => (
-              <a
-                key={item.href}
-                href={item.href}
-                role="option"
-                aria-selected={index === safeIndex}
-                aria-current={currentHash === item.href ? "page" : undefined}
-                data-active={index === safeIndex || undefined}
-                className="cmd-item"
-                onMouseEnter={() => setActiveIndex(index)}
-                onClick={onClose}
-              >
-                <svg className="rail-icon" aria-hidden="true">
-                  <use href={`/navigation.svg#${item.icon}`} />
-                </svg>
-                <span className="cmd-item-label">{item.label}</span>
-                <span className="cmd-group">{item.group}</span>
-              </a>
-            ))
+            filtered.map((item, index) => {
+              const active = index === safeIndex;
+              return (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  role="option"
+                  aria-selected={active}
+                  aria-current={currentHash === item.href ? "page" : undefined}
+                  data-active={active || undefined}
+                  className="cmd-item"
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={onClose}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId={still ? undefined : `${hlId}-row`}
+                      transition={still ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 36 }}
+                      className="cmd-item-bg"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <svg className="rail-icon" aria-hidden="true">
+                    <use href={`/navigation.svg#${item.icon}`} />
+                  </svg>
+                  <span className="cmd-item-label">{item.label}</span>
+                  <span className="cmd-group">{item.group}</span>
+                </a>
+              );
+            })
           )}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

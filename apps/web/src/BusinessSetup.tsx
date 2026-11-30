@@ -8,6 +8,7 @@ import { api, ApiError, type Workflow } from "./api";
 import { ConnectPanel, FieldBadge, useAction } from "./ConnectPanel";
 import { CustomerBrandPreview } from "./CustomerBrandPreview";
 import { FormEmbed } from "./FormEmbed";
+import { ConfirmSheet } from "./Sheet";
 
 type Profile = { businessName: string | null; website: string | null; inquiryEmail: string | null; replyTo: string | null };
 type Sender = { address: string; status: "unverified" | "active" | "failed" | "disconnected"; lastError: string | null; verifiedAt: string | null; lastTestedAt: string | null; authMethod?: "app_password" | "oauth" };
@@ -216,6 +217,7 @@ export function SenderSection({ data, onChange }: { data: Settings; onChange: ()
   const [test, setTest] = useState<TestResult | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const act = async (fn: () => Promise<unknown>) => {
     setError("");
     setBusy(true);
@@ -249,7 +251,7 @@ export function SenderSection({ data, onChange }: { data: Settings; onChange: ()
           </button>
         )}
         {sender && sender.status !== "disconnected" && (
-          <button type="button" className="quiet" disabled={busy} onClick={() => window.confirm(t("Disconnect Gmail? Email from your automations pauses until you reconnect.")) && void act(() => api("POST", "/settings/email/disconnect"))}>
+          <button type="button" className="quiet" disabled={busy} onClick={() => setConfirmDisconnect(true)}>
             <Text>Disconnect</Text>
           </button>
         )}
@@ -273,6 +275,20 @@ export function SenderSection({ data, onChange }: { data: Settings; onChange: ()
             await onChange();
           }}
           onCancel={sender && sender.status !== "disconnected" ? () => setEditing(false) : undefined}
+        />
+      )}
+      {confirmDisconnect && (
+        <ConfirmSheet
+          title={t("Disconnect {app}?", { app: "Gmail" })}
+          text={t("Disconnect Gmail? Email from your automations pauses until you reconnect.")}
+          confirm={t("Disconnect")}
+          cancel={t("Cancel")}
+          danger
+          onConfirm={() => {
+            setConfirmDisconnect(false);
+            void act(() => api("POST", "/settings/email/disconnect"));
+          }}
+          onClose={() => setConfirmDisconnect(false)}
         />
       )}
     </section>

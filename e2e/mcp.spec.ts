@@ -1,5 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
+import { holdButton } from "./workspace";
 
 const connect = async (token: string) => {
   const client = new Client({ name: "e2e", version: "1.0.0" });
@@ -46,7 +47,7 @@ test("create an API token, run a workflow as an MCP tool, then revoke the token"
   await page.reload();
   await expect(page.getByRole("cell", { name: "never" })).toHaveCount(0);
   await page.getByRole("button", { name: "Revoke e2e client" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Revoke", exact: true }).click();
+  await holdButton(page, page.getByRole("dialog").getByRole("button", { name: "Revoke", exact: true }));
   await expect(page.getByText(/^Revoked/)).toBeVisible();
   await expect(connect(token)).rejects.toThrow();
 });

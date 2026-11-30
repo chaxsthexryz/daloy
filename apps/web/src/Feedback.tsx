@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { useLanguage } from "./Language";
 import { sentOn } from "./lib/my-requests";
+import { ShimmerText, SpringAccordion } from "./motion-brew";
 
 const TOPICS = [["bug", "Bug"], ["idea", "Idea"], ["question", "Question"], ["billing", "Billing"], ["other", "Other"]] as const;
 const STATUS: Record<string, string> = { new: "Waiting for a reply", replied: "Replied", closed: "Closed" };
@@ -108,12 +109,14 @@ export function FeedbackPage({ backToRequests }: { backToRequests?: boolean }) {
           <section className="wk-card" aria-labelledby="support-faq">
             <h2 className="wk-card-head" id="support-faq"><b>{t("Frequently asked questions")}</b></h2>
             <div className="wk-body faq-list">
-              {FAQS.map((item) => (
-                <details key={item.q} className="faq-item" open={"defaultOpen" in item ? item.defaultOpen : false}>
-                  <summary>{t(item.q)}</summary>
-                  <p>{t(item.a)}</p>
-                </details>
-              ))}
+              <SpringAccordion
+                defaultOpen={[FAQS[0]!.q]}
+                items={FAQS.map((item) => ({
+                  id: item.q,
+                  title: t(item.q),
+                  content: <p>{t(item.a)}</p>,
+                }))}
+              />
             </div>
           </section>
 
@@ -142,7 +145,7 @@ export function FeedbackPage({ backToRequests }: { backToRequests?: boolean }) {
           <section className="wk-card" aria-labelledby="feedback-past">
             <h2 className="wk-card-head" id="feedback-past"><b>{t("Your messages")}</b></h2>
             <div className="wk-body">
-              {items === null ? <p className="wk-muted">{t("Loading…")}</p> : items.length === 0 ? <p className="wk-muted">{t("None yet.")}</p> : (
+              {items === null ? <p className="wk-muted" role="status"><ShimmerText text={t("Loading…")} as="span" /></p> : items.length === 0 ? <p className="wk-muted">{t("None yet.")}</p> : (
                 <ul className="wk-fb-list">
                   {items.map((i) => (
                     <li key={i.id} className="wk-fb-item">

@@ -29,6 +29,7 @@ import { Sheet, usePhone } from "./Sheet";
 import { pushToast } from "./Toast";
 import { taglishSampleFor } from "./lib/library";
 import type { Language } from "./lib/locale";
+import { PillTabs } from "./motion-brew";
 
 const slugify = (s: string) =>
   s
@@ -364,11 +365,18 @@ export function NewAutomationPage({
               </select>
             </label>
           </div>
-          <div className="lib-chips" role="group" aria-label={t("Category")}>
-            {(["All", ...TEMPLATE_CATEGORIES] as const).map((c) => (
-              <button key={c} type="button" className="lib-chip" aria-pressed={category === c} onClick={() => setCategory(c)}>{t(c)}</button>
-            ))}
-          </div>
+          <PillTabs
+            mode="group"
+            label={t("Category")}
+            className="lib-chips"
+            itemClassName="lib-chip"
+            pillRadius={999}
+            stretch={0.2}
+            blur={0}
+            value={category}
+            onValueChange={(id) => setCategory(id as "All" | TemplateCategory)}
+            items={(["All", ...TEMPLATE_CATEGORIES] as const).map((c) => ({ id: c, label: t(c) }))}
+          />
           {style === "taglish" && <p className="gp-hint"><Text>Taglish mixes Tagalog and English in the messages sent to your customers: payment links, reminders and receipts.</Text></p>}
         </div>
         {!card && <p role="alert" className="gp-error" hidden={!error}>{error}</p>}

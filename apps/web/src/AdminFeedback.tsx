@@ -3,6 +3,7 @@ import { api } from "./api";
 import { useLanguage } from "./Language";
 import { shortDateTime } from "./lib/advanced";
 import { tabHref } from "./lib/admin-route";
+import { PillTabs, ShimmerText } from "./motion-brew";
 
 export type Feedback = { id: string; workspaceId: string; workspaceName?: string | null; senderEmail: string; topic: string; message: string; status: "new" | "replied" | "closed"; reply: string | null; createdAt: string; repliedAt: string | null };
 const TOPICS: Record<string, string> = { bug: "Bug", idea: "Idea", question: "Question", billing: "Billing", other: "Other" };
@@ -28,14 +29,24 @@ export function AdminFeedbackTab({ status, onChanged, onError }: { status: strin
     <section className="wk-card" aria-label={t("Feedback")}>
       <div className="wk-card-head ad-toolbar">
         <b>{items === null ? t("Feedback") : t("{count} messages", { count: items.length })}</b>
-        <nav className="ad-seg" aria-label={t("Filter feedback")}>
-          {FILTERS.map(([k, l]) => (
-            <a key={k} className="wk-button" href={tabHref("feedback", k ? { status: k } : undefined)} aria-current={k === filter ? "page" : undefined}>{t(l)}</a>
-          ))}
-        </nav>
+        <PillTabs
+          mode="nav"
+          label={t("Filter feedback")}
+          className="ad-seg"
+          itemClassName="wk-button"
+          pillRadius={7}
+          stretch={0.2}
+          blur={0}
+          value={filter}
+          items={FILTERS.map(([k, l]) => ({
+            id: k,
+            label: t(l),
+            href: tabHref("feedback", k ? { status: k } : undefined),
+          }))}
+        />
       </div>
       {items === null ? (
-        <p className="wk-body wk-sub" role="status">{t("Loading…")}</p>
+        <p className="wk-body wk-sub" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
       ) : items.length === 0 ? (
         <p className="wk-body wk-sub">{t("None yet.")}</p>
       ) : (

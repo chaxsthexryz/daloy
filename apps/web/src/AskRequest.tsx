@@ -6,6 +6,7 @@ import { PageHead, StatePill } from "./Runs";
 import { startedAt } from "./lib/activity";
 import { filterRequests, recentRequests, type AskRequestItem, type AskRunInput } from "./lib/ask";
 import { plainState } from "./lib/states";
+import { PillTabs, ShimmerText } from "./motion-brew";
 
 type Answer = { headline: string; lines: string[]; fix: { href: string; label: string } | null };
 type Reply = { runId: string; reference: string; workflowName: string; answers: { happened: Answer; why: Answer | null; next: Answer } };
@@ -127,22 +128,29 @@ export function AskRequest({ reference, run }: { reference?: string; run?: Asked
           </form>
         )}
         {reply && (
-          <div className="act-questions" role="group" aria-label={t("Question")}>
-            {QUESTIONS.filter((q) => q.key !== "why" || reply.answers.why).map((q) => (
-              <button key={q.key} type="button" aria-pressed={which === q.key} onClick={() => choose(q.key)}>
-                {t(q.label)}
-              </button>
-            ))}
-          </div>
+          <PillTabs
+            mode="group"
+            label={t("Question")}
+            className="act-questions"
+            pillRadius={9}
+            stretch={0.2}
+            blur={0}
+            value={which}
+            onValueChange={(id) => choose(id as Which)}
+            items={QUESTIONS.filter((q) => q.key !== "why" || reply.answers.why).map((q) => ({
+              id: q.key,
+              label: t(q.label),
+            }))}
+          />
         )}
-        <p role="status" className="act-muted">{busy ? t("Looking up the request...") : ""}</p>
+        <p role="status" className="act-muted">{busy ? <ShimmerText text={t("Looking up the request...")} as="span" /> : ""}</p>
         <p role="alert" className="act-alert error" hidden={!error}>{error}</p>
       </section>
 
       <section className="act-card" aria-labelledby="ask-answer-h">
         <h2 id="ask-answer-h">{t("Recorded answer")}</h2>
         {!reply || !shown ? (
-          <p className="act-muted">{t(reference ? "Loading…" : "Type or pick a request to read what happened.")}</p>
+          <p className="act-muted">{reference ? <ShimmerText text={t("Loading…")} as="span" /> : t("Type or pick a request to read what happened.")}</p>
         ) : (
           <>
             {run && <p><StatePill run={run} /></p>}
@@ -167,7 +175,7 @@ export function AskRequest({ reference, run }: { reference?: string; run?: Asked
                   <option value="tl">Tagalog</option>
                 </select>
               </div>
-              <p role="status" className="act-muted">{wording.busy ? t("Asking the AI model...") : ""}</p>
+              <p role="status" className="act-muted">{wording.busy ? <ShimmerText text={t("Asking the AI model...")} as="span" /> : ""}</p>
               {wording.text && (
                 <>
                   <h3>{t("Written by the AI model")}</h3>

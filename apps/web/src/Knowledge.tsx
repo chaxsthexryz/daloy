@@ -5,6 +5,8 @@ import type { KnowledgeEntry, KnowledgeKind, PriceUnit } from "@daloy/engine";
 import { api } from "./api";
 import { useLanguage } from "./Language";
 import { emptyForm, emptyRule, entryCountKey, hasStayTimes, isPriced, KNOWLEDGE_KINDS, PRICE_UNITS, publishedEntryCountKey, summaryOf, toForm, toInput, WEEKDAYS, type EntryForm, type RuleForm } from "./lib/knowledge";
+import { ShimmerText } from "./motion-brew";
+import { ConfirmSheet } from "./Sheet";
 
 type State = {
   entries: KnowledgeEntry[];
@@ -32,6 +34,7 @@ export function KnowledgePage({ embedded = false }: { embedded?: boolean } = {})
   const [notice, setNotice] = useState("");
   // null: no form open; "new": a blank one; an entry: editing it.
   const [editing, setEditing] = useState<KnowledgeEntry | "new" | null>(null);
+  const [deleting, setDeleting] = useState<KnowledgeEntry | null>(null);
   const latest = useRef(0);
   const load = () => {
     const n = ++latest.current;
@@ -56,9 +59,11 @@ export function KnowledgePage({ embedded = false }: { embedded?: boolean } = {})
   };
   const words = { per: (u: PriceUnit) => t(UNIT_NAMES[u]), rules: (n: number) => t("{count} named rules", { count: n }) };
   const publish = () => run(() => api("POST", "/knowledge/publish"), t("Published. The concierge now answers from this version."));
-  const remove = (e: KnowledgeEntry) => {
-    if (!window.confirm(t("Delete {title}? Guests keep getting the published version until you publish again.", { title: `"${e.title}"` }))) return;
-    return run(() => api("DELETE", `/knowledge/entries/${e.id}`));
+  const confirmDelete = () => {
+    const entry = deleting;
+    if (!entry) return;
+    setDeleting(null);
+    return run(() => api("DELETE", `/knowledge/entries/${entry.id}`));
   };
 
   const Wrap = embedded ? "div" : "main";
@@ -115,7 +120,7 @@ export function KnowledgePage({ embedded = false }: { embedded?: boolean } = {})
         <p><button type="button" className={state?.changed ? "wk-button" : "wk-button blue"} onClick={() => setEditing("new")}>{t("Add an entry")}</button></p>
       )}
       {state === null ? (
-        <p className="wk-sub" role="status">{t("Loading…")}</p>
+        <p className="wk-sub" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
       ) : state.entries.length === 0 ? (
         <p className="wk-sub">{t("No entries yet. Start with your rooms and your rates.")}</p>
       ) : (
@@ -129,11 +134,22 @@ export function KnowledgePage({ embedded = false }: { embedded?: boolean } = {})
               </div>
               <div className="wk-acts">
                 <button type="button" className="wk-button" aria-label={t("Edit {title}", { title: e.title })} onClick={() => setEditing(e)}>{t("Edit")}</button>
-                <button type="button" className="wk-button" aria-label={t("Delete {title}", { title: e.title })} onClick={() => remove(e)}>{t("Delete")}</button>
+                <button type="button" className="wk-button" aria-label={t("Delete {title}", { title: e.title })} onClick={() => setDeleting(e)}>{t("Delete")}</button>
               </div>
             </li>
           ))}
         </ul>
+      )}
+      {deleting && (
+        <ConfirmSheet
+          title={t("Delete {title}?", { title: deleting.title })}
+          text={t("Delete {title}? Guests keep getting the published version until you publish again.", { title: `"${deleting.title}"` })}
+          confirm={t("Delete")}
+          cancel={t("Cancel")}
+          danger
+          onConfirm={() => void confirmDelete()}
+          onClose={() => setDeleting(null)}
+        />
       )}
     </Wrap>
   );

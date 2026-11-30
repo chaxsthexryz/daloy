@@ -8,6 +8,7 @@ import { PageHead } from "./Runs";
 import type { User } from "./Team";
 import { pushToast } from "./Toast";
 import { alertChannelSummary, channelLabel, guestDisplayName, nightsBetween, type ConversationSummary, type StaffAlertStatus } from "./lib/conversations";
+import { HoldToConfirm, PillTabs } from "./motion-brew";
 
 type Detail = ConversationSummary & {
   messages: { id: string; direction: "in" | "out" | "staff"; text: string; uploadIds: string[]; createdAt: string }[];
@@ -214,8 +215,7 @@ export function ConversationsPage({ user }: { user: User }) {
     }, t("Guest data exported."));
   };
 
-  const deleteGuest = (e: FormEvent) => {
-    e.preventDefault();
+  const deleteGuest = () => {
     if (!detail) return;
     void act(async () => {
       await api("POST", `/conversations/${detail.id}/delete`, { confirm: deleteText.trim() });
@@ -309,20 +309,20 @@ export function ConversationsPage({ user }: { user: User }) {
                     placeholder={t("Search guest or channel")}
                   />
                 </label>
-                <div className="cv-seg" role="tablist" aria-label={t("Filter")}>
-                  {(["all", "needs", "bot"] as const).map((kind) => (
-                    <button
-                      key={kind}
-                      type="button"
-                      role="tab"
-                      aria-selected={filter === kind}
-                      className={filter === kind ? "is-active" : undefined}
-                      onClick={() => setFilter(kind)}
-                    >
-                      {kind === "all" ? t("All") : kind === "needs" ? t("Needs staff") : t("Bot")}
-                    </button>
-                  ))}
-                </div>
+                <PillTabs
+                  mode="tabs"
+                  label={t("Filter")}
+                  className="cv-seg"
+                  pillRadius={7}
+                  stretch={0.2}
+                  blur={0}
+                  value={filter}
+                  onValueChange={(id) => setFilter(id as ThreadFilter)}
+                  items={(["all", "needs", "bot"] as const).map((kind) => ({
+                    id: kind,
+                    label: kind === "all" ? t("All") : kind === "needs" ? t("Needs staff") : t("Bot"),
+                  }))}
+                />
               </div>
               {visible.length === 0 ? (
                 <p className="cv-empty-list">{t("No matching conversations.")}</p>
@@ -552,17 +552,22 @@ export function ConversationsPage({ user }: { user: User }) {
                       <div className="cv-actions">
                         <button type="button" className="act-button" onClick={exportGuest}>{t("Export this guest")}</button>
                       </div>
-                      <form className="cv-actions" onSubmit={deleteGuest}>
+                      <div className="cv-actions">
                         <input
                           aria-label={t("Type DELETE to erase this guest")}
                           placeholder={t("Type DELETE to confirm")}
                           value={deleteText}
                           onChange={(e) => setDeleteText(e.target.value)}
                         />
-                        <button type="submit" className="cv-danger-btn" disabled={deleteText.trim() !== "DELETE"}>
+                        <HoldToConfirm
+                          className="cv-danger-btn"
+                          disabled={deleteText.trim() !== "DELETE"}
+                          confirmedLabel={t("Done")}
+                          onConfirm={deleteGuest}
+                        >
                           {t("Delete this guest")}
-                        </button>
-                      </form>
+                        </HoldToConfirm>
+                      </div>
                     </section>
                   )}
                 </div>

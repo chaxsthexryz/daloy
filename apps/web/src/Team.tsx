@@ -10,6 +10,7 @@ import { checkNewPassword } from "./lib/password";
 import { requestStatus, sentOn } from "./lib/my-requests";
 import { personName } from "./lib/person";
 import { canChangeRole, canInvite, canRemove, groupMembers, inviteLinkForOrigin, memberRoles, type Member, type MemberRole, type PendingInvite, type Role } from "./lib/team";
+import { CopyMorphButton, ShimmerText } from "./motion-brew";
 
 export type { Role };
 export type User = { id: string; email: string; displayName?: string | null; workspaceId: string; role: Role; language?: "en" | "tl"; ask?: boolean; admin?: boolean; adminUrl?: string };
@@ -32,7 +33,6 @@ function InviteForm({ revokedId, onCreated, onDone }: { revokedId?: string | nul
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<MemberRole>("approver");
   const [invite, setInvite] = useState<Invite | null>(null);
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     if (revokedId && invite?.id === revokedId) setInvite(null);
@@ -41,7 +41,6 @@ function InviteForm({ revokedId, onCreated, onDone }: { revokedId?: string | nul
     e.preventDefault();
     setInvite(null);
     setError("");
-    setCopied(false);
     try {
       const created = await api<PendingInvite & { link: string }>("POST", "/workspace/invites", { email, role });
       const activeLink = inviteLinkForOrigin(created.link, window.location.origin);
@@ -51,10 +50,6 @@ function InviteForm({ revokedId, onCreated, onDone }: { revokedId?: string | nul
     } catch (err) {
       setError((err as Error).message);
     }
-  };
-  const copy = () => {
-    void navigator.clipboard?.writeText(invite!.link);
-    setCopied(true);
   };
   return (
     <form onSubmit={send} className="wk-invite">
@@ -79,7 +74,7 @@ function InviteForm({ revokedId, onCreated, onDone }: { revokedId?: string | nul
           </p>
           <div className="wk-note-actions">
             <code aria-label={t("Invite link")}>{invite.link}</code>
-            <button type="button" className="wk-button" onClick={copy}>{copied ? t("Copied") : t("Copy link")}</button>
+            <CopyMorphButton value={invite.link} label={t("Copy link")} copiedLabel={t("Copied")} className="wk-button" />
           </div>
         </div>
       )}
@@ -233,7 +228,7 @@ export function TeamPage({ user, embedded = false }: { user: User; embedded?: bo
       )}
       <p role="alert" className="wk-note bad" hidden={!error}>{error}</p>
       {list === null ? (
-        <p className="wk-sub">{t("Loading…")}</p>
+        <p className="wk-sub" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
       ) : (
         groups.map(({ role, members }) => (
           <section key={role} className="wk-card wk-group" aria-labelledby={`group-${role}`}>

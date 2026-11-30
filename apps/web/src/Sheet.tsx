@@ -1,4 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLanguage } from "./Language";
+import { HoldToConfirm } from "./motion-brew";
 
 const PHONE = "(max-width: 799.98px)";
 
@@ -73,14 +75,43 @@ export function Popover({ title, at, hideTitle, className, onClose, children }: 
   );
 }
 
-/** A yes or no question in a Sheet. `onConfirm` runs when the primary button is pressed; the page closes the sheet. */
-export function ConfirmSheet({ title, text, confirm, cancel, danger, onConfirm, onClose }: { title: string; text: string; confirm: string; cancel: string; danger?: boolean; onConfirm: () => void; onClose: () => void }) {
+/** A yes or no question in a Sheet. Destructive prompts default to HoldToConfirm for deliberate action. */
+export function ConfirmSheet({
+  title,
+  text,
+  confirm,
+  cancel,
+  danger,
+  holdToConfirm = Boolean(danger),
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  text: string;
+  confirm: string;
+  cancel: string;
+  danger?: boolean;
+  holdToConfirm?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useLanguage();
   return (
     <Sheet title={title} onClose={onClose}>
       <p className="wk-sheet-text">{text}</p>
       <div className="wk-sheet-actions">
-        <button type="button" className={`wk-button ${danger ? "danger" : "blue"}`} onClick={onConfirm}>{confirm}</button>
-        <button type="button" className="wk-button" onClick={onClose}>{cancel}</button>
+        {holdToConfirm ? (
+          <HoldToConfirm confirmedLabel={t("Done")} onConfirm={onConfirm}>
+            {confirm}
+          </HoldToConfirm>
+        ) : (
+          <button type="button" className={`wk-button ${danger ? "danger" : "blue"}`} onClick={onConfirm}>
+            {confirm}
+          </button>
+        )}
+        <button type="button" className="wk-button" onClick={onClose}>
+          {cancel}
+        </button>
       </div>
     </Sheet>
   );

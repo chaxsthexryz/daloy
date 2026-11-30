@@ -1,7 +1,7 @@
 import "./motion.css";
 import "./auth.css";
 import type { ReactNode } from "react";
-import { WireTorusCanvas } from "./WireTorusCanvas";
+import { ContourLines } from "./motion-brew";
 
 const HEADLINE = "Automate the routine work of your office.";
 
@@ -37,7 +37,7 @@ export function AuthNote({ kind, children, id }: { kind: "ok" | "info" | "error"
 /**
  * 50/50 Split signed-out console page:
  * Left 50%: Clean sign-in / account form with Google OAuth.
- * Right 50%: Pure black canvas featuring an animated 3D blue wireframe torus and center-left headline.
+ * Right 50%: Monochrome black & white ContourLines stage with center-left headline.
  */
 export function AuthLayout({ title, notice, children }: { title: string; points?: boolean; notice?: ReactNode; children: ReactNode }) {
   return (
@@ -57,8 +57,7 @@ export function AuthLayout({ title, notice, children }: { title: string; points?
 
       <div className="au-side-wrap">
         <aside className="au-side" aria-label="kymavo Cloud overview">
-          <WireTorusCanvas />
-          <div className="au-side-scrim" aria-hidden="true" />
+          <ContourLines color="#18181b" lines={14} speed={0.5} lift={0.8} className="au-contour" />
           <div className="au-side-inner">
             <div className="au-side-card">
               <p className="au-headline">{HEADLINE}</p>

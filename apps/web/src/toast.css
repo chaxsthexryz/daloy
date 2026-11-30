@@ -31,7 +31,11 @@
   font-weight: 500;
   box-shadow: var(--shadow-overlay);
   overflow: hidden;
-  animation: rareToastIn 260ms var(--ease-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.rare-toast:active {
+  cursor: grabbing;
 }
 
 .rare-toast-tile {
@@ -127,7 +131,6 @@
   height: 2.5px;
   background: var(--accent);
   transform-origin: left center;
-  animation: rareToastBar 5s linear forwards;
 }
 
 .rare-toast[data-tone="success"] .rare-toast-bar {

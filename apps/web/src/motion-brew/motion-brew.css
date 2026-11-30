@@ -1,0 +1,411 @@
+/*
+ * Motion Brew primitives adapted to kymavo design tokens (light/dark + reduced motion safe).
+ * Soft shadow elevation matches Today Dashboard cards and overlays.
+ */
+
+.mb-contour {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.mb-contour-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* PillTabs */
+.mb-pill-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.mb-pill-svg {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.mb-pill-slider-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  filter: drop-shadow(0 1px 2px rgb(15 19 26 / 0.06));
+}
+
+.mb-pill-cap,
+.mb-pill-mid {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: var(--surface, #ffffff);
+}
+
+.mb-pill-cap {
+  border-radius: 999px;
+}
+
+.mb-pill-mid {
+  width: 1px;
+  transform-origin: left center;
+}
+
+.mb-pill-track[data-pill-ready="true"] .mb-pill-item[aria-pressed="true"],
+.mb-pill-track[data-pill-ready="true"] .mb-pill-item[aria-selected="true"],
+.mb-pill-track[data-pill-ready="true"] .mb-pill-item[aria-current="page"] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.mb-pill-item {
+  position: relative;
+  z-index: 1;
+}
+
+.mb-pill-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  background: var(--sunken, #f4f5f7);
+  color: var(--muted, #5b6372);
+}
+
+.mb-pill-item[aria-pressed="true"] .mb-pill-badge,
+.mb-pill-item[aria-selected="true"] .mb-pill-badge,
+.mb-pill-item[aria-current="page"] .mb-pill-badge {
+  background: var(--text, #0f131a);
+  color: var(--surface, #ffffff);
+}
+
+/* Inverted ink pill for tag-chip rows (.lib-chips, .ib-filters) */
+.mb-pill-track.lib-chips,
+.mb-pill-track.ib-filters {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+
+.mb-pill-track.lib-chips .mb-pill-cap,
+.mb-pill-track.lib-chips .mb-pill-mid,
+.mb-pill-track.ib-filters .mb-pill-cap,
+.mb-pill-track.ib-filters .mb-pill-mid {
+  background: var(--text, #0f131a);
+}
+
+.mb-pill-track.lib-chips .mb-pill-item[aria-pressed="true"],
+.mb-pill-track.ib-filters .mb-pill-item[aria-pressed="true"] {
+  color: var(--surface, #ffffff);
+}
+
+.mb-pill-track.lib-chips .mb-pill-item[aria-pressed="true"] .mb-pill-badge,
+.mb-pill-track.ib-filters .mb-pill-item[aria-pressed="true"] .mb-pill-badge {
+  background: var(--surface, #ffffff);
+  color: var(--text, #0f131a);
+}
+
+/* ActionMenu sliding hover highlight inside Editor ContextMenu */
+.e5-menu-popover li {
+  position: relative;
+}
+
+.e5-menu-popover button[role="menuitem"] {
+  position: relative;
+  z-index: 1;
+}
+
+.mb-menu-row-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  background: var(--sunken, #f4f5f7);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Vertical question tabs in AskRequest */
+.mb-pill-track.act-questions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* ShimmerText */
+.mb-shimmer {
+  display: inline-block;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  --shimmer-base: var(--muted, #5b6372);
+  --shimmer-shine: var(--text, #0f131a);
+}
+
+.mb-shimmer.is-still {
+  color: var(--muted, #5b6372);
+  background: none;
+}
+
+/* HoldToConfirm */
+.mb-hold-btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--danger, #c92a2a) 45%, var(--border, #d1d5df));
+  background: var(--surface, #ffffff);
+  color: var(--danger, #c92a2a);
+  font-family: inherit;
+  font-size: var(--text-xs, 13px);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  box-shadow: var(--shadow-card);
+  transition: border-color 140ms var(--ease, ease), background-color 140ms var(--ease, ease);
+}
+
+.mb-hold-btn:hover:not(:disabled) {
+  border-color: var(--danger, #c92a2a);
+  background: var(--bad-bg, #fff1f1);
+}
+
+.mb-hold-btn:focus-visible {
+  outline: 2px solid var(--focus, #0f131a);
+  outline-offset: 2px;
+}
+
+.mb-hold-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.mb-hold-btn.is-confirmed {
+  background: var(--danger, #c92a2a);
+  border-color: var(--danger, #c92a2a);
+  color: #ffffff;
+}
+
+.mb-hold-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--danger, #c92a2a);
+  transform-origin: left center;
+}
+
+:root[data-theme="dark"] .mb-hold-btn.is-confirmed,
+:root[data-theme="dark"] .mb-hold-fill {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+
+.mb-hold-sizer {
+  visibility: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.mb-hold-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.mb-hold-invert {
+  color: #ffffff;
+}
+
+.mb-hold-hint {
+  font-size: 11.5px;
+  font-weight: 500;
+  opacity: 0.72;
+}
+
+.mb-hold-done {
+  color: #ffffff;
+}
+
+/* SpringAccordion & SpringReveal */
+.mb-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mb-acc-row {
+  border: 1px solid var(--border-soft, #e6e8ee);
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+  box-shadow: var(--shadow-card);
+  transition: border-color 160ms var(--ease, ease), background-color 160ms var(--ease, ease);
+}
+
+.mb-acc-row[data-open="true"] {
+  border-color: var(--border, #d1d5df);
+}
+
+.mb-acc-heading {
+  margin: 0;
+}
+
+button.mb-acc-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text, #0f131a);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+}
+
+button.mb-acc-trigger:hover:not(:disabled) {
+  background: var(--bg, #fafafa);
+  color: var(--text, #0f131a);
+}
+
+.mb-acc-plus {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--sunken, #f4f5f7);
+  color: var(--text, #0f131a);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  transition: background-color 160ms var(--ease, ease), color 160ms var(--ease, ease);
+}
+
+.mb-acc-row[data-open="true"] .mb-acc-plus {
+  background: var(--text, #0f131a);
+  color: var(--surface, #ffffff);
+}
+
+.mb-acc-bar-h {
+  position: absolute;
+  width: 10px;
+  height: 1.75px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.mb-acc-bar-v {
+  position: absolute;
+  width: 1.75px;
+  height: 10px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.mb-acc-panel,
+.mb-reveal-panel {
+  overflow: hidden;
+}
+
+.mb-acc-inner {
+  padding: 0 16px 14px;
+  font-size: var(--text-xs, 13px);
+  line-height: 1.55;
+  color: var(--muted, #5b6372);
+}
+
+/* UsageRing */
+.mb-ring-wrap {
+  position: relative;
+  width: 114px;
+  height: 114px;
+  flex: none;
+}
+
+.mb-ring-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.mb-ring-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.mb-ring-pct {
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--text, #0f131a);
+  font-variant-numeric: tabular-nums;
+}
+
+.mb-ring-lbl {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted, #5b6372);
+  margin-top: 2px;
+}
+
+/* CopyMorphButton */
+.mb-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.mb-copy-ico {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mb-hold-btn,
+  .mb-acc-row,
+  .mb-acc-plus {
+    transition: none !important;
+  }
+}

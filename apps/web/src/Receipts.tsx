@@ -3,6 +3,7 @@ import { api } from "./api";
 import { useLanguage } from "./Language";
 import { PageHead } from "./Runs";
 import type { User } from "./Team";
+import { HoldToConfirm, ShimmerText } from "./motion-brew";
 import "./activity.css";
 import "./receipts.css";
 
@@ -106,7 +107,7 @@ export function ReceiptsPage({ user }: { user: User }) {
         <p role="alert" className="act-alert error" hidden={!error}>{error}</p>
         <p className="act-muted">{t("Check each transfer in your own GCash or bank history before you confirm. Payment and reply are tracked apart: a failed reply never undoes a payment.")}</p>
         {rows === null ? (
-          <p className="act-muted" role="status">{t("Loading…")}</p>
+          <p className="act-muted" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
         ) : rows.length === 0 ? (
           <section className="act-card rc-empty" aria-label={t("How receipt review works")}>
             <h2>{t("Nothing to review.")}</h2>
@@ -271,7 +272,16 @@ function CustomerData() {
         {confirm !== null && (
           <>
             <label className="rc-reason"><span>{t("Type DELETE to confirm. This cannot be undone.")}</span><input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" /></label>
-            <div className="act-actions"><button className="act-button" disabled={confirm !== "DELETE"} onClick={() => void erase()}>{t("Delete now")}</button></div>
+            <div className="act-actions">
+              <HoldToConfirm
+                className="act-button"
+                disabled={confirm !== "DELETE"}
+                confirmedLabel={t("Done")}
+                onConfirm={() => void erase()}
+              >
+                {t("Delete now")}
+              </HoldToConfirm>
+            </div>
           </>
         )}
         <p role="status" className="act-muted">{msg}</p>

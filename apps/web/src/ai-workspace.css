@@ -131,8 +131,8 @@
 }
 .page.creation-chat button.primary:hover:not(:disabled),
 .page.creation-chat .primary:hover:not(:disabled) {
-  background: var(--accent-hover, #0052d9);
-  border-color: var(--accent-hover, #0052d9);
+  background: var(--accent-hover, #27272a);
+  border-color: var(--accent-hover, #27272a);
 }
 .page.creation-chat button:disabled,
 .page.creation-chat button.primary:disabled {
@@ -654,9 +654,9 @@
   --sunken: #181a20;
   --border-soft: #27272a;
   --border-field: #3f3f46;
-  --accent: #5c9cff;
-  --accent-hover: #8cb9ff;
-  --accent-tint: #17233b;
+  --accent: #fafafa;
+  --accent-hover: #e4e4e7;
+  --accent-tint: #1f222a;
   --on-accent: #091020;
 }
 :root[data-theme="dark"] .ai-logs-drawer { background: #111216; }

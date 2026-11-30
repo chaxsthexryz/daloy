@@ -42,6 +42,22 @@ const GLYPHS: Record<string, readonly Point[]> = {
   9: [[84, 30], [158, 30], [196, 68], [196, 166], [152, 210], [68, 210], [68, 170], [148, 170], [148, 138], [80, 138], [46, 104], [46, 68]],
 };
 
+/** Inner counter polygons for glyphs with enclosed cutouts so even-odd fill leaves true holes. */
+const COUNTERS: Record<string, readonly (readonly Point[])[]> = {
+  A: [[[120, 86], [138, 134], [102, 134]]],
+  B: [[[92, 64], [142, 64], [154, 78], [154, 96], [142, 106], [92, 106]], [[92, 134], [148, 134], [158, 148], [158, 168], [146, 176], [92, 176]]],
+  D: [[[92, 68], [132, 68], [154, 90], [154, 150], [132, 172], [92, 172]]],
+  O: [[[104, 68], [136, 68], [158, 90], [158, 150], [136, 172], [104, 172], [82, 150], [82, 90]]],
+  P: [[[94, 66], [142, 66], [156, 78], [156, 104], [142, 116], [94, 116]]],
+  Q: [[[102, 68], [138, 68], [156, 86], [156, 140], [138, 156], [102, 156], [84, 140], [84, 86]]],
+  R: [[[92, 66], [140, 66], [154, 78], [154, 104], [140, 114], [92, 114]]],
+  0: [[[102, 68], [138, 68], [156, 86], [156, 154], [138, 172], [102, 172], [84, 154], [84, 86]]],
+  4: [[[132, 82], [132, 134], [86, 134]]],
+  6: [[[92, 136], [144, 136], [156, 148], [156, 164], [144, 174], [92, 174]]],
+  8: [[[100, 64], [140, 64], [152, 76], [152, 98], [138, 108], [102, 108], [88, 98], [88, 76]], [[98, 134], [142, 134], [156, 148], [156, 166], [142, 176], [98, 176], [84, 166], [84, 148]]],
+  9: [[[98, 66], [142, 66], [156, 78], [156, 98], [142, 108], [98, 108], [86, 98], [86, 78]]],
+};
+
 const DRAW_MS = 1150;
 
 type Guide = {
@@ -52,11 +68,17 @@ type Guide = {
 type Geometry = {
   pts: readonly Point[];
   d: string;
+  fillD: string;
+  counters: readonly { d: string; pts: readonly Point[] }[];
   cumLen: number[];
   totalLen: number;
   vGuides: Guide[];
   hGuides: Guide[];
 };
+
+function polyPath(pts: readonly Point[]): string {
+  return `M ${pts.map((p) => `${p[0]} ${p[1]}`).join(" L ")} Z`;
+}
 
 function collectGuides(pts: readonly Point[], cumLen: number[], totalLen: number, axis: 0 | 1): Guide[] {
   const entries = pts
@@ -74,7 +96,7 @@ function collectGuides(pts: readonly Point[], cumLen: number[], totalLen: number
   return groups.slice(0, 5);
 }
 
-function buildGeometry(pts: readonly Point[]): Geometry {
+function buildGeometry(pts: readonly Point[], holes: readonly (readonly Point[])[]): Geometry {
   const cumLen: number[] = [0];
   let acc = 0;
   for (let i = 0; i < pts.length; i++) {
@@ -84,10 +106,14 @@ function buildGeometry(pts: readonly Point[]): Geometry {
     cumLen.push(acc);
   }
   const totalLen = Math.max(1, acc);
-  const d = `M ${pts.map((p) => `${p[0]} ${p[1]}`).join(" L ")} Z`;
+  const d = polyPath(pts);
+  const counters = holes.map((h) => ({ d: polyPath(h), pts: h }));
+  const fillD = [d, ...counters.map((c) => c.d)].join(" ");
   return {
     pts,
     d,
+    fillD,
+    counters,
     cumLen,
     totalLen,
     vGuides: collectGuides(pts, cumLen, totalLen, 0),
@@ -112,12 +138,13 @@ function pointAtProgress(geom: Geometry, p: number): Point {
 }
 
 /**
- * Oversized cropped geometric monogram drawn sequentially from node 1 around the perimeter to finish.
+ * Oversized cropped geometric monogram drawn sequentially from node 1 around the perimeter to finish,
+ * with soft light-blue fill.
  */
 export function VectorMonogram({ letter }: { letter: string }) {
   const ch = letter.trim().charAt(0).toUpperCase();
   const pts = ch ? (GLYPHS[ch] ?? null) : null;
-  const geom = useMemo(() => (pts ? buildGeometry(pts) : null), [pts]);
+  const geom = useMemo(() => (pts ? buildGeometry(pts, COUNTERS[ch] ?? []) : null), [pts, ch]);
   const [progress, setProgress] = useState(1);
   const lastCharRef = useRef("");
 
@@ -192,8 +219,9 @@ export function VectorMonogram({ letter }: { letter: string }) {
         </g>
         <path
           className="vm-fill"
-          d={geom.d}
-          style={{ opacity: progress >= 0.94 ? 1 : 0 }}
+          d={geom.fillD}
+          fillRule="evenodd"
+          style={{ opacity: progress >= 0.85 ? 1 : 0 }}
         />
         <path
           className="vm-path"
@@ -201,11 +229,19 @@ export function VectorMonogram({ letter }: { letter: string }) {
           strokeDasharray={geom.totalLen}
           strokeDashoffset={geom.totalLen * (1 - progress)}
         />
+        {progress >= 0.72 && geom.counters.map((c, idx) => (
+          <path key={`c-${idx}`} className="vm-path vm-counter-path" d={c.d} />
+        ))}
         {geom.pts.map((pt, i) => {
           const threshold = geom.cumLen[i]! / geom.totalLen;
           if (progress + 0.001 < threshold) return null;
           return <circle key={i} className="vm-node" cx={pt[0]} cy={pt[1]} r="2.8" />;
         })}
+        {progress >= 0.85 && geom.counters.flatMap((c, ci) =>
+          c.pts.map((pt, pi) => (
+            <circle key={`cn-${ci}-${pi}`} className="vm-node" cx={pt[0]} cy={pt[1]} r="2.4" />
+          )),
+        )}
         {!done && <circle className="vm-cursor" cx={tip[0]} cy={tip[1]} r="3.4" />}
       </svg>
     </div>

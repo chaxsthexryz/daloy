@@ -8,6 +8,7 @@ import "./activity.css";
 import { startedAt } from "./lib/activity";
 import { canRollbackVersion, describeChange, jsonDiff, type Change } from "./lib/diff";
 import type { Draft } from "./lib/graph";
+import { ShimmerText, SpringReveal } from "./motion-brew";
 
 type Opened = Omit<Workflow, "live"> & { live: Version | null };
 
@@ -55,6 +56,7 @@ export function VersionsPage({ workflowId }: { workflowId: string }) {
   const [list, setList] = useState<VersionSummary[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [closed, setClosed] = useState(false);
+  const [draftsToggle, setDraftsToggle] = useState<boolean | null>(null);
   const [diff, setDiff] = useState<{ version: Version; base: Version | null; againstLive: boolean; changes: Change[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState({ text: "", error: false });
@@ -225,22 +227,35 @@ export function VersionsPage({ workflowId }: { workflowId: string }) {
               {message.text}
             </p>
             {list === null ? (
-              <p className="act-empty" role="status">{t("Loading…")}</p>
+              <p className="act-empty" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
             ) : list.length === 0 ? (
               <p className="act-empty">{t("Nothing saved yet.")}</p>
             ) : (
               <>
                 {published.length === 0 ? <p className="act-muted">{t("No published versions yet.")}</p> : renderCards(published)}
-                {drafts.length > 0 && (
-                  <details className="act-drafts" open={published.length === 0}>
-                    <summary>
-                      {drafts.length === 1
-                        ? t("1 draft that was never published")
-                        : t("{count} drafts that were never published", { count: drafts.length })}
-                    </summary>
-                    {renderCards(drafts)}
-                  </details>
-                )}
+                {drafts.length > 0 && (() => {
+                  const draftsOpen = draftsToggle ?? (published.length === 0);
+                  return (
+                    <div className="act-drafts">
+                      <button
+                        type="button"
+                        className="act-drafts-toggle"
+                        aria-expanded={draftsOpen}
+                        onClick={() => setDraftsToggle(!draftsOpen)}
+                      >
+                        <span aria-hidden="true">{draftsOpen ? "−" : "+"}</span>
+                        <span>
+                          {drafts.length === 1
+                            ? t("1 draft that was never published")
+                            : t("{count} drafts that were never published", { count: drafts.length })}
+                        </span>
+                      </button>
+                      <SpringReveal open={draftsOpen}>
+                        {renderCards(drafts)}
+                      </SpringReveal>
+                    </div>
+                  );
+                })()}
               </>
             )}
           </div>
@@ -280,7 +295,7 @@ export function VersionsPage({ workflowId }: { workflowId: string }) {
               </div>
 
               {!diff ? (
-                <p className="act-muted" role="status">{t("Loading…")}</p>
+                <p className="act-muted" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
               ) : (
                 <>
                   <section className="act-ver-compare" aria-label={t("Version details")}>

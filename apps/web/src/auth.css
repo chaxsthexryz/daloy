@@ -7,7 +7,7 @@
   --a-muted: #5b6372;
   --a-line: #e6e8ee;
   --a-field: #d1d5df;
-  --a-accent: #0b66ff;
+  --a-accent: #0f131a;
   --a-red: #c92a2a;
   --a-green: #15803d;
   font-family: var(--font-sans);
@@ -80,8 +80,8 @@
 .au-field input { box-sizing: border-box; width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--a-field); border-radius: 8px; background: #ffffff; color: var(--a-ink); font: inherit; transition: border-color var(--dur-fast) var(--ease); }
 .au-field input::placeholder { color: #8a90a0; }
 .au-field input[aria-invalid="true"] { border-color: var(--a-red); }
-.au-link { color: var(--a-accent); font-size: 13px; line-height: 18px; font-weight: 600; text-decoration: none; }
-.au-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.au-link { color: var(--a-ink); font-size: 13px; line-height: 18px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--a-field); text-underline-offset: 3px; }
+.au-link:hover { text-decoration-color: var(--a-ink); }
 button.au-link, button.au-link:hover:not(:disabled) { min-height: 0; padding: 0; border: 0; background: none; color: var(--a-accent); font-family: inherit; cursor: pointer; }
 .au-button { box-sizing: border-box; width: 100%; height: 44px; margin-top: 16px; border: 0; border-radius: 8px; background: #0f131a; color: #ffffff; font: inherit; font-weight: 600; cursor: pointer; transition: background-color var(--dur-fast) var(--ease); }
 .au-button:hover:not(:disabled) { background: #202736; color: #ffffff; }
@@ -124,7 +124,7 @@ button.au-link, button.au-link:hover:not(:disabled) { min-height: 0; padding: 0;
 .au-aside button.au-link { margin-left: 4px; }
 .au-forgot { margin: 6px 0 0; text-align: right; }
 
-/* Right 50% Rounded Black Stage featuring 3D Wireframe Torus + Center-Left Headline */
+/* Right 50% Rounded Monochrome ContourLines Stage + Center-Left Headline */
 .au-side-wrap {
   padding: 18px;
   display: flex;
@@ -137,58 +137,51 @@ button.au-link, button.au-link:hover:not(:disabled) { min-height: 0; padding: 0;
   flex: 1 1 auto;
   position: relative;
   border-radius: 16px;
+  border: 1px solid var(--a-line);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: flex-start;
   padding: 48px;
-  background: #000000;
+  background: #ffffff;
+  box-shadow: var(--shadow-card);
 }
-.wt-canvas {
+.au-contour {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  display: block;
-  pointer-events: none;
-}
-.au-side-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.42) 48%, rgba(0, 0, 0, 0) 100%);
-  pointer-events: none;
-  z-index: 1;
 }
 .au-side-inner {
   position: relative;
   z-index: 2;
   width: min(440px, 100%);
   text-align: left;
+  pointer-events: none;
 }
 .au-side-card {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
+  gap: 16px;
+  padding: 22px 24px;
+  border: 1px solid var(--a-line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.9);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-overlay);
 }
 .au-headline {
-  font-size: clamp(28px, 2.6vw, 38px);
-  line-height: 1.18;
+  font-size: clamp(26px, 2.4vw, 34px);
+  line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.025em;
-  color: #ffffff;
-  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.75);
+  color: var(--a-ink);
 }
 
 .au-note { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 18px; }
 .au-note.info, .au-note.ok { padding: 10px 14px; border-radius: 8px; }
-.au-note.info { background: #eef4ff; color: #0052d9; }
+.au-note.info { background: #f4f5f7; color: #0f131a; border: 1px solid var(--a-line); }
 .au-note.ok { background: #ecfdf3; color: var(--a-green); }
 .au-note.error { margin-top: 8px; color: var(--a-red); gap: 8px; }
 .au-icon { width: 16px; height: 16px; flex: none; margin-top: 1px; }
@@ -237,7 +230,7 @@ button.au-link, button.au-link:hover:not(:disabled) { min-height: 0; padding: 0;
 .mr-pill { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; background: #f4f5f7; color: var(--a-muted); font-size: var(--text-xs, 13px); line-height: 16px; font-weight: 600; white-space: nowrap; transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
 .mr-pill.done { background: #ecfdf3; color: var(--a-green); }
 .mr-pill.problem { background: #fff1f1; color: var(--a-red); }
-.mr-pill.working { background: #eef4ff; color: var(--a-accent); }
+.mr-pill.working { background: #f4f5f7; color: #0f131a; }
 
 @media (max-width: 800px) {
   .mr-bar { flex-wrap: wrap; gap: 4px 16px; padding: 14px 16px; }

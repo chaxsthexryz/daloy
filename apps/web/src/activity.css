@@ -11,10 +11,10 @@
   --a-muted: var(--muted, #5b6372);
   --a-line: var(--border-soft, #e6e8ee);
   --a-field: var(--border, #d1d5df);
-  --a-accent: var(--accent, #0b66ff);
-  --a-accent-hover: var(--accent-hover, #0052d9);
+  --a-accent: var(--accent, #0f131a);
+  --a-accent-hover: var(--accent-hover, #27272a);
   --a-on-accent: var(--on-accent, #ffffff);
-  --a-select: var(--accent-tint, #eef4ff);
+  --a-select: var(--accent-tint, #f4f5f7);
   --a-red: var(--bad, #c92a2a);
   --a-red-bg: var(--bad-bg, #fff1f1);
   --a-green: var(--ok, #15803d);
@@ -22,13 +22,14 @@
   --a-amber: var(--warn, #685500);
   --a-amber-bg: var(--warn-bg, #fffbe6);
   --a-grey-bg: var(--sunken, #f4f5f7);
-  --a-focus: var(--focus, #0b66ff);
+  --a-focus: var(--focus, #0f131a);
   --a-sheet-shadow: var(--shadow-overlay);
 }
 
 .page.act { max-width: none; width: 100%; margin: 0; padding: 0; min-height: 100%; background: var(--a-canvas); color: var(--a-ink); font-family: var(--font-sans); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .act :focus-visible { outline: 2px solid var(--a-focus); outline-offset: 2px; }
-.act a { color: var(--a-accent); text-underline-offset: 3px; }
+.act a { color: var(--a-ink); text-decoration-color: var(--a-field); text-underline-offset: 3px; }
+.act a:hover { color: var(--a-ink); text-decoration-color: var(--a-ink); }
 .act h1, .act h2, .act h3, .act p { margin: 0; }
 .act-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .act-muted { color: var(--a-muted); }
@@ -321,8 +322,10 @@
 /* A9 Versions: version cards, collapsible drafts toggle, and drawer comparison + steps list. */
 .act-drafts { padding: 4px 0; }
 .act-drafts > * + * { margin-top: 10px; }
-.act-drafts summary { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; font-size: 13.5px; font-weight: 500; color: var(--a-muted); cursor: pointer; }
-.act-drafts summary:hover { color: var(--a-ink); }
+.act-drafts summary,
+.act-drafts-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0; border: 0; background: transparent; font-size: 13.5px; font-weight: 500; color: var(--a-muted); cursor: pointer; }
+.act-drafts summary:hover,
+.act-drafts-toggle:hover { color: var(--a-ink); }
 .act-changes { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .act-changes li { padding: 10px 0; border-bottom: 1px solid var(--a-line); font-size: var(--text-xs, 13px); overflow-wrap: anywhere; }
 .act-changes li:last-child { border-bottom: 0; padding-bottom: 0; }

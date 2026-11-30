@@ -15,6 +15,7 @@ import { AppMark } from "./AppMark";
 import { FormEmbed } from "./FormEmbed";
 import { Text, useLanguage } from "./Language";
 import type { Language } from "./lib/locale";
+import { ShimmerText, SpringReveal } from "./motion-brew";
 
 /** What a step's live check says. "idle" shows nothing; "warn" is advice, not a failure. */
 export type StepCheck = { state: "idle" | "busy" | "ok" | "warn" | "error"; text?: string };
@@ -33,7 +34,7 @@ export function GuidedStep({ title, check, children }: { title: string; check?: 
       {children}
       {shown && (
         <p role={shown.state === "error" ? "alert" : "status"} className={`step-check ${shown.state}${shown.state === "error" ? " message error" : ""}`}>
-          {shown.state === "busy" ? t("Checking…") : shown.text}
+          {shown.state === "busy" ? <ShimmerText text={t("Checking…")} as="span" /> : shown.text}
         </p>
       )}
     </li>
@@ -156,10 +157,10 @@ export function renderChecklistRail(
                   )}
                 </div>
               ) : state === "current" ? (
-                <div className="dc-step-active">
+                <SpringReveal open={true} className="dc-step-active">
                   <h2 className="dc-step-heading">{t(s.title)}</h2>
                   {s.body}
-                </div>
+                </SpringReveal>
               ) : (
                 <div className="dc-step-upcoming">
                   <strong className="dc-step-title">{t(s.title)}</strong>
@@ -382,7 +383,7 @@ export function ConnectStepPanel({
         </div>
       )}
 
-      {!readiness && <p className="gp-hint"><Text>Checking readiness…</Text></p>}
+      {!readiness && <p className="gp-hint" role="status"><ShimmerText text={t("Checking readiness…")} as="span" /></p>}
 
       {readiness && apps.length === 0 && readiness.ready && readiness.warnings.length === 0 && (
         <p className="gp-callout"><Text>Everything required is ready.</Text></p>

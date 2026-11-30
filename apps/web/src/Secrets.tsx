@@ -4,6 +4,7 @@ import { api } from "./api";
 import { useLanguage } from "./Language";
 import { shortDateTime } from "./lib/advanced";
 import { validSecretName } from "./lib/secrets";
+import { ShimmerText } from "./motion-brew";
 import { ConfirmSheet, Sheet, usePhone } from "./Sheet";
 
 type Secret = { name: string; createdAt: string };
@@ -112,7 +113,7 @@ export function SecretsPage() {
       <section className="wk-card" aria-label={t("Your secrets")}>
         <h2 className="wk-card-head"><b>{t("Your secrets")}</b><span>{t("Values are write-only. Nothing here can show one.")}</span></h2>
         {list === null ? (
-          <p className="wk-body wk-sub" role="status">{t("Loading…")}</p>
+          <p className="wk-body wk-sub" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
         ) : list.length === 0 ? (
           <p className="wk-body wk-sub">{t("None yet.")}</p>
         ) : (

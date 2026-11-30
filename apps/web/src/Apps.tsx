@@ -10,6 +10,8 @@ import { SharedGrants } from "./ConnectPanel";
 import { GoogleDriveCard, GoogleSheetsCard } from "./GoogleConnect";
 import { Header } from "./Nav";
 import { APP_LOGO, AppMark } from "./AppMark";
+import { ShimmerText } from "./motion-brew";
+import { ConfirmSheet } from "./Sheet";
 
 // UniSMS is not an app a workspace connects: the server operator sets it in env (decision 0100).
 type Key = "gmail" | Exclude<Provider, "unisms"> | "lalamove";
@@ -42,6 +44,7 @@ function LalamoveConnection({ hasKey, hasSecret, onChange }: { hasKey: boolean; 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState("");
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const connected = hasKey && hasSecret;
 
   const save = async (e: React.FormEvent) => {
@@ -67,7 +70,7 @@ function LalamoveConnection({ hasKey, hasSecret, onChange }: { hasKey: boolean; 
   };
 
   const disconnect = async () => {
-    if (!window.confirm(t("Disconnect Lalamove? Automations that quote or book riders will stop working until you save keys again."))) return;
+    setConfirmDisconnect(false);
     setBusy(true);
     setError("");
     setSaved("");
@@ -123,7 +126,7 @@ function LalamoveConnection({ hasKey, hasSecret, onChange }: { hasKey: boolean; 
             {connected ? t("Update keys") : t("Save Lalamove keys")}
           </button>
           {(hasKey || hasSecret) && (
-            <button type="button" className="quiet" disabled={busy} onClick={() => void disconnect()}>
+            <button type="button" className="quiet" disabled={busy} onClick={() => setConfirmDisconnect(true)}>
               {t("Disconnect")}
             </button>
           )}
@@ -131,6 +134,17 @@ function LalamoveConnection({ hasKey, hasSecret, onChange }: { hasKey: boolean; 
         <p role="status" className="message" hidden={!saved}>{saved}</p>
         <p role="alert" className="message error" hidden={!error}>{error}</p>
       </form>
+      {confirmDisconnect && (
+        <ConfirmSheet
+          title={t("Disconnect {app}?", { app: "Lalamove" })}
+          text={t("Disconnect Lalamove? Automations that quote or book riders will stop working until you save keys again.")}
+          confirm={t("Disconnect")}
+          cancel={t("Cancel")}
+          danger
+          onConfirm={() => void disconnect()}
+          onClose={() => setConfirmDisconnect(false)}
+        />
+      )}
     </div>
   );
 }
@@ -177,7 +191,7 @@ export function AppsPage({ outcome, embedded = false, initialApp }: { outcome?: 
   }
   const Wrap = embedded ? "div" : "main";
 
-  if (!mail || !conns) return <Wrap className="page workspace-admin admin-apps">{error ? <p role="alert" className="message error">{error}</p> : <p>{t("Loading…")}</p>}</Wrap>;
+  if (!mail || !conns) return <Wrap className="page workspace-admin admin-apps">{error ? <p role="alert" className="message error">{error}</p> : <p role="status"><ShimmerText text={t("Loading…")} as="span" /></p>}</Wrap>;
   const conn = (p: Provider) => conns.connections.find((c) => c.provider === p) ?? null;
   const hasSecret = (name: string) => secrets.some((s) => s.name === name);
   const state = (key: Key): string | null => {

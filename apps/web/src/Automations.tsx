@@ -5,10 +5,11 @@ import { api, type RunSummary, type Workflow } from "./api";
 import { draftPlan } from "./lib/ai-build";
 import { arrange, displayStatus, statusOf, triggerLabel, withTrigger, type Filter } from "./lib/automations";
 import { LIVE_RUN_EVENT } from "./lib/live-runs";
-import { useSlidingPill } from "./lib/motion";
 import { RUN_LIMIT, type OverviewEntry } from "./lib/ops-stats";
 import { ago, plainState } from "./lib/states";
 import { FormEmbed } from "./FormEmbed";
+import { PillTabs, ShimmerText } from "./motion-brew";
+import { ConfirmSheet } from "./Sheet";
 import type { User } from "./Team";
 import { pushToast } from "./Toast";
 import "./automations-ops.css";
@@ -63,7 +64,7 @@ export function Automations({ user }: { user: User }) {
   const opener = useRef<HTMLElement | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const closeTimer = useRef<number | null>(null);
-  const segPill = useSlidingPill<HTMLDivElement>();
+  const [deleting, setDeleting] = useState<Workflow | null>(null);
 
   const load = () => {
     api<Workflow[]>("GET", "/workflows").then(
@@ -148,14 +149,13 @@ export function Automations({ user }: { user: User }) {
     }
   };
 
-  const remove = async (w: Workflow) => {
-    const prompt = w.live
-      ? t("Delete {name}? This stops it and removes its run history. This cannot be undone.", { name: `"${w.name}"` })
-      : t("Delete the draft {name}? This cannot be undone.", { name: `"${w.name}"` });
-    if (!window.confirm(prompt)) return;
+  const confirmDelete = async () => {
+    const w = deleting;
+    if (!w) return;
     setError("");
     try {
       await api("DELETE", `/workflows/${w.id}`);
+      setDeleting(null);
       finishClose();
       load();
       pushToast({
@@ -164,6 +164,7 @@ export function Automations({ user }: { user: User }) {
       });
     } catch (e) {
       setError((e as Error).message);
+      setDeleting(null);
     }
   };
 
@@ -285,7 +286,7 @@ export function Automations({ user }: { user: User }) {
         </p>
       )}
       {list === null ? (
-        listError ? null : <p className="ops-muted">{t("Loading…")}</p>
+        listError ? null : <p className="ops-muted" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
       ) : list.length === 0 ? (
         <div className="ops-body motion-page">
           {quickGrid}
@@ -311,37 +312,19 @@ export function Automations({ user }: { user: User }) {
               <section className="ops-card" aria-label={t("Automations")}>
                 <div className="ops-toolbar">
                   <div className="ops-toolbar-main">
-                    <div
-                      ref={segPill.containerRef}
+                    <PillTabs
+                      mode="group"
+                      label={t("Filter by status")}
                       className="ops-seg"
-                      role="group"
-                      aria-label={t("Filter by status")}
-                      onPointerLeave={segPill.onContainerLeave}
-                    >
-                      <span
-                        className="ops-seg-pill motion-pill"
-                        aria-hidden="true"
-                        style={{
-                          transform: `translate3d(${segPill.pillStyle.left}px, ${segPill.pillStyle.top}px, 0)`,
-                          width: `${segPill.pillStyle.width}px`,
-                          height: `${segPill.pillStyle.height}px`,
-                          opacity: segPill.pillStyle.opacity,
-                        }}
-                      />
-                      {SEG_FILTERS.map(([key, label]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          className="ops-seg-btn"
-                          aria-pressed={filter === key}
-                          onPointerEnter={(e) => segPill.onItemEnter(e.currentTarget)}
-                          onFocus={(e) => segPill.onItemEnter(e.currentTarget)}
-                          onClick={() => setFilter(key)}
-                        >
-                          {t(label)}
-                        </button>
-                      ))}
-                    </div>
+                      itemClassName="ops-seg-btn"
+                      pillClassName="ops-seg-pill"
+                      pillRadius={7}
+                      stretch={0.2}
+                      blur={0}
+                      value={filter}
+                      onValueChange={(id) => setFilter(id as Filter)}
+                      items={SEG_FILTERS.map(([key, label]) => ({ id: key, label: t(label) }))}
+                    />
                     <label className="ops-search" data-active={query.trim() ? "true" : undefined}>
                       <span className="ops-sr">{t("Find an automation")}</span>
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" /><path d="M21 21l-6 -6" /></svg>
@@ -423,11 +406,24 @@ export function Automations({ user }: { user: User }) {
                 onClosed={finishClose}
                 onCopy={copy}
                 onPause={(target, paused) => void setPaused(target, paused, true)}
-                onDelete={remove}
+                onDelete={(w) => setDeleting(w)}
               />
             </>
           )}
         </div>
+      )}
+      {deleting && (
+        <ConfirmSheet
+          title={t("Delete {name}?", { name: deleting.name })}
+          text={deleting.live
+            ? t("Delete {name}? This stops it and removes its run history. This cannot be undone.", { name: `"${deleting.name}"` })
+            : t("Delete the draft {name}? This cannot be undone.", { name: `"${deleting.name}"` })}
+          confirm={t("Delete")}
+          cancel={t("Cancel")}
+          danger
+          onConfirm={() => void confirmDelete()}
+          onClose={() => setDeleting(null)}
+        />
       )}
     </main>
   );

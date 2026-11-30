@@ -293,7 +293,48 @@
 
 .hm-card-head .card-link {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--a-line);
+  border-radius: 7px;
+  background: var(--a-bg);
+  color: var(--a-ink);
   font-size: var(--text-xs, 13px);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 140ms var(--ease, ease), border-color 140ms var(--ease, ease);
+}
+
+.hm-card-head .card-link:hover {
+  background: var(--a-canvas);
+  border-color: var(--a-field);
+  color: var(--a-ink);
+  text-decoration: none;
+}
+
+.hm-running-empty a {
+  color: var(--a-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--a-field);
+  text-underline-offset: 3px;
+}
+
+.hm-running-empty a:hover {
+  text-decoration-color: var(--a-ink);
+}
+
+.hm-body .act-table tbody td a {
+  color: var(--a-ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.hm-body .act-table tbody td a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--a-field);
 }
 
 /* 7-day SVG Area Chart */

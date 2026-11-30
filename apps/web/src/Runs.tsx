@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, type Run, type RunSummary, type StepRun, type Version, type Workflow } from "./api";
 import { AppMark } from "./AppMark";
 import { DeliveryList, type Delivery } from "./Connections";
-import { AutomationTabs } from "./Nav";
+import { PillTabs, ShimmerText } from "./motion-brew";
 import { AskRequest } from "./AskRequest";
 import { markText, stepEntry, stepLabel, TRIGGER_CATALOG, triggerEntry, triggerLabel, type Trigger } from "@daloy/engine";
 import { RunFlow } from "./FlowCanvas";
@@ -363,10 +363,20 @@ export function WorkflowHead({
           </p>
         )}
       </div>
-      <div className="act-wf-tabs">
-        <AutomationTabs id={workflowId} here={here} overview={!!wf?.setup && !!wf.live} />
-        <a href={`#/w/${workflowId}/versions`} aria-current={here === "versions" ? "page" : undefined}>{t("Versions")}</a>
-      </div>
+      <PillTabs
+        mode="nav"
+        label={t("This automation")}
+        className="act-wf-tabs"
+        pillRadius={7}
+        stretch={0.2}
+        blur={0}
+        value={here}
+        items={[
+          { id: "steps", label: t("Steps"), href: `#/w/${workflowId}` },
+          { id: "activity", label: t("Activity"), href: `#/w/${workflowId}/runs` },
+          { id: "versions", label: t("Versions"), href: `#/w/${workflowId}/versions` },
+        ]}
+      />
       <div className="act-wf-side">
         {actions ?? (
           <div className="act-actions" role="group" aria-label={t("Automation actions")}>
@@ -468,7 +478,7 @@ export function RunsPage({ workflowId, ask }: { workflowId?: string; ask?: boole
   const caption = list && list.length > 0 && (
     <caption className="act-sr">{list.length === 1 ? t("1 item") : t("Latest {count} items, newest first", { count: list.length })}</caption>
   );
-  const empty = list === null ? <p className="act-empty" role="status">{t("Loading…")}</p> : list.length === 0 ? <p className="act-empty">{t(query.trim() ? "Nothing matches." : "Nothing has happened yet.")}</p> : null;
+  const empty = list === null ? <p className="act-empty" role="status"><ShimmerText text={t("Loading…")} as="span" /></p> : list.length === 0 ? <p className="act-empty">{t(query.trim() ? "Nothing matches." : "Nothing has happened yet.")}</p> : null;
   const alert = <p role="alert" className="act-alert error" hidden={!error}>{error}</p>;
 
   if (!workflowId) {
@@ -588,7 +598,7 @@ export function RunsPage({ workflowId, ask }: { workflowId?: string; ask?: boole
             )}
             {alert}
             {list === null ? (
-              <p className="act-empty" role="status">{t("Loading…")}</p>
+              <p className="act-empty" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
             ) : filtered.length === 0 ? (
               <p className="act-empty">
                 {t(tab === "problems" ? "No problem runs." : tab === "tests" ? "No test runs yet." : "No runs yet.")}

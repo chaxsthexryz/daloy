@@ -1,8 +1,8 @@
 /* A7 Steps editor aligned with Console Blocks tokens (light and dark). */
 .a7-editor {
   --text: var(--fg, #0f131a); --muted: var(--fg-muted, #5b6372); --surface: var(--daylight-bg, #ffffff); --sunken: #f6f7f9; --bg: #f6f7f9;
-  --border: var(--border-strong, #d1d5df); --border-soft: var(--border-hairline, #e6e8ee); --accent: var(--blue, #0b66ff); --accent-hover: var(--blue-deep, #0052d9); --accent-tint: var(--blue-soft, #eef4ff); --on-accent: #ffffff;
-  --a7-line: #b8beca; --a7-dot: #d6dbe4; --a7-label: #3a3f4b; --a7-chip: #0052d9; --a7-progress: #4d7bff;
+  --border: var(--border-strong, #d1d5df); --border-soft: var(--border-hairline, #e6e8ee); --accent: var(--blue, #0f131a); --accent-hover: var(--blue-deep, #27272a); --accent-tint: var(--blue-soft, #f4f5f7); --on-accent: #ffffff;
+  --a7-line: #b8beca; --a7-dot: #d6dbe4; --a7-label: #3a3f4b; --a7-chip: #0f131a; --a7-progress: #0f131a;
   --a7-warn-line: #eab308; --a7-warn: #685500;
   --a7-ok: var(--green, #15803d); --a7-ok-bg: var(--green-soft, #ecfdf3); --a7-bad: var(--red, #c92a2a); --a7-bad-bg: var(--red-soft, #fff1f1); --a7-grey-bg: #f4f5f7;
   --a7-bar: #0f131a; --a7-bar-text: #ffffff; --a7-bar-muted: #b8beca; --a7-bar-off: #6b7280;
@@ -12,8 +12,8 @@
 :root[data-theme="dark"] .a7-editor {
   color-scheme: dark;
   --text: #fafafa; --muted: #a1a1aa; --surface: #111216; --sunken: #09090b; --bg: #09090b;
-  --border: #3f3f46; --border-soft: #27272a; --accent: #5c9cff; --accent-hover: #8cb9ff; --accent-tint: #17233b; --on-accent: #091020;
-  --a7-line: #52525b; --a7-dot: #2e313d; --a7-label: #d4d4d8; --a7-chip: #96bcff; --a7-progress: #5c9cff;
+  --border: #3f3f46; --border-soft: #27272a; --accent: #fafafa; --accent-hover: #e4e4e7; --accent-tint: #1f222a; --on-accent: #091020;
+  --a7-line: #52525b; --a7-dot: #2e313d; --a7-label: #d4d4d8; --a7-chip: #fafafa; --a7-progress: #fafafa;
   --a7-warn-line: #eab308; --a7-warn: #fde047;
   --a7-ok: #6ee7b7; --a7-ok-bg: #132c21; --a7-bad: #fca5a5; --a7-bad-bg: #3a1718; --a7-grey-bg: #181a20;
   --a7-bar: #181a20; --a7-bar-text: #fafafa; --a7-bar-muted: #a1a1aa; --a7-bar-off: #7e8290;
@@ -67,6 +67,8 @@
 .a7-bottom-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .a7-list-wrap > .a7-bottom-bar { margin-top: auto; padding-top: 12px; }
 .a7-view { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-card); }
+.a7-editor .a7-view .mb-pill-cap,
+.a7-editor .a7-view .mb-pill-mid { background: var(--accent-tint); }
 .a7-editor .a7-view button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; box-shadow: none; color: var(--muted); }
 .a7-editor .a7-view button[aria-pressed="true"] { background: var(--accent-tint); color: var(--text); }
 /* "+ Add a step at the end" */
@@ -421,11 +423,11 @@
 .a7-template-input.is-multiline { min-height: 6.5rem; padding: 8px 12px; }
 .a7-template-input:focus, .a7-template-input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
 .a7-template-input:empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
-.a7-data-chip { display: inline-flex; align-items: center; gap: 3px; vertical-align: baseline; margin: 1px 2px; padding: 1px 7px; border-radius: 6px; background: var(--accent-tint); color: var(--a7-chip, var(--accent-hover, #0052d9)); font-size: 12.5px; font-weight: 600; line-height: 18px; user-select: none; }
+.a7-data-chip { display: inline-flex; align-items: center; gap: 3px; vertical-align: baseline; margin: 1px 2px; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--border-soft); background: var(--sunken); color: var(--text); font-size: 12.5px; font-weight: 600; line-height: 18px; user-select: none; }
 .a7-data-chip .a7-data-chip-x,
 .a7-editor .a7-data-chip-x { display: inline-flex; align-items: center; justify-content: center; width: 16px; min-width: 16px; height: 16px; min-height: 16px; padding: 0; border: 0; border-radius: 4px; background: transparent; box-shadow: none; color: currentColor; font-size: 13px; font-weight: 600; line-height: 1; opacity: 0.6; }
 .a7-data-chip .a7-data-chip-x:hover:not(:disabled),
-.a7-editor .a7-data-chip-x:hover:not(:disabled) { opacity: 1; background: color-mix(in srgb, var(--a7-chip, var(--accent-hover, #0052d9)) 15%, transparent); color: var(--a7-chip, var(--accent-hover, #0052d9)); }
+.a7-editor .a7-data-chip-x:hover:not(:disabled) { opacity: 1; background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); }
 
 /* + Insert data searchable popover */
 .a7-insert-dialog { width: min(340px, calc(100vw - 16px)); }
@@ -439,11 +441,11 @@
 .a7-insert-popover .a7-insert-item.is-active,
 .a7-insert-popover .a7-insert-item:hover:not(:disabled),
 .a7-editor .a7-insert-item.is-active,
-.a7-editor .a7-insert-item:hover:not(:disabled) { background: var(--accent-tint); color: var(--a7-chip, var(--accent-hover, #0052d9)); }
+.a7-editor .a7-insert-item:hover:not(:disabled) { background: var(--accent-tint); color: var(--a7-chip, var(--accent-hover, #27272a)); }
 .a7-insert-name { flex: none; font-weight: 600; }
 .a7-insert-preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 400; }
 .a7-insert-popover .a7-insert-item.is-active .a7-insert-preview,
-.a7-editor .a7-insert-item.is-active .a7-insert-preview { color: var(--a7-chip, var(--accent-hover, #0052d9)); opacity: 0.85; }
+.a7-editor .a7-insert-item.is-active .a7-insert-preview { color: var(--a7-chip, var(--accent-hover, #27272a)); opacity: 0.85; }
 
 /* Frame 13: Trigger form fields list card + embed card */
 .a7-trigger-panel { display: flex; flex-direction: column; gap: 14px; }

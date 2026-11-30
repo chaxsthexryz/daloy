@@ -12,6 +12,7 @@ import { createAiLogId, deleteAiLog, loadAiLogs, upsertAiLog, type AiConversatio
 import { startOfficeSetup, startPurchaseSetup } from "./OfficeRequests";
 import { StreamingResponse } from "./StreamingResponse";
 import { pushToast } from "./Toast";
+import { ShimmerText } from "./motion-brew";
 
 const slugify = (s: string) =>
   s
@@ -567,7 +568,10 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
                         <i />
                         <i />
                       </span>
-                      {phase === "turning-on" ? t("Turning it on...") : t("Thinking...")}
+                      <ShimmerText
+                        text={phase === "turning-on" ? t("Turning it on...") : t("Thinking...")}
+                        as="span"
+                      />
                     </div>
                   )}
                   <div ref={bottom} />

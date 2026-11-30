@@ -10,6 +10,7 @@ import { Sheet, usePhone } from "./Sheet";
 import type { User } from "./Team";
 import { pushToast } from "./Toast";
 import { channelLabel, type ConversationSummary } from "./lib/conversations";
+import { PillTabs, ShimmerText } from "./motion-brew";
 
 type FilterKind = "all" | "conversation" | "receipt" | "approval" | "run";
 
@@ -455,26 +456,29 @@ export function InboxPage({ user }: { user: User }) {
         }
       />
       <div className="ib-body motion-page">
-        <div className="ib-filters p-seg" role="group" aria-label={t("Filter inbox")}>
-          {filters.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              className="ib-chip p-btn"
-              aria-pressed={filter === f.key}
-              onClick={() => setFilter(f.key)}
-            >
-              <span>{t(f.label)}</span>
-              {f.count !== undefined && <span className="ib-chip-count tnum">{f.count}</span>}
-            </button>
-          ))}
-        </div>
+        <PillTabs
+          mode="group"
+          label={t("Filter inbox")}
+          className="ib-filters p-seg"
+          itemClassName="ib-chip p-btn"
+          pillRadius={999}
+          stretch={0.2}
+          blur={0}
+          value={filter}
+          onValueChange={(id) => setFilter(id as FilterKind)}
+          items={filters.map((f) => ({
+            id: f.key,
+            label: t(f.label),
+            badge: f.count,
+            countClassName: "ib-chip-count tnum",
+          }))}
+        />
 
         <p role="status" className="act-alert ok" hidden={!notice}>{notice}</p>
         <p role="alert" className="act-alert error" hidden={!error}>{error}</p>
 
         {data === null ? (
-          <p className="act-muted" role="status">{t("Loading…")}</p>
+          <p className="act-muted" role="status"><ShimmerText text={t("Loading…")} as="span" /></p>
         ) : visible.length === 0 ? (
           <section className="act-card ib-empty">
             <h2>{filter === "all" ? t("Nothing waiting on you right now.") : t("None in this filter.")}</h2>

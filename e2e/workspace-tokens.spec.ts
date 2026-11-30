@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./workspace";
+import { holdButton, signIn } from "./workspace";
 
 // W8: a scoped, expiring token is shown once with a Copy button, labelled by status, and revoked in a dialog.
 // The value is synthetic (the API makes it) and never comes back from the list.
@@ -48,7 +48,7 @@ test("API tokens: create, copy once, list and revoke", async ({ page, context })
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Booking sync" }).getByText("Active", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Revoke Booking sync" }).click();
-  await dialog.getByRole("button", { name: "Revoke", exact: true }).click();
+  await holdButton(page, dialog.getByRole("button", { name: "Revoke", exact: true }));
   await expect(page.getByRole("row").filter({ hasText: "Booking sync" }).getByText("Revoked", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Revoke Booking sync" })).toHaveCount(0);
   await expect(page.getByText("0 active")).toBeVisible();

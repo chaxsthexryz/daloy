@@ -28,7 +28,7 @@
 }
 
 .e5-list-row[data-selected] {
-  background: var(--accent-tint, #eef4ff);
+  background: var(--accent-tint, #f4f5f7);
 }
 
 .e5-list-row[data-off] {
@@ -71,7 +71,7 @@
 }
 
 .e5-list-slot.is-when {
-  color: var(--accent, #0b66ff);
+  color: var(--accent, #0f131a);
   font-weight: 600;
 }
 
@@ -88,7 +88,7 @@
 
 .e5-list-icon[data-tint] {
   border-color: transparent;
-  background: var(--accent-tint, #eef4ff);
+  background: var(--accent-tint, #f4f5f7);
 }
 
 .e5-list-row[data-off] .e5-list-icon svg,
@@ -216,9 +216,9 @@
 }
 
 .a7-editor .e5-list-add-btn:hover:not(:disabled) {
-  border-color: var(--accent, #0b66ff);
-  background: var(--accent-tint, #eef4ff);
-  color: var(--accent, #0b66ff);
+  border-color: var(--accent, #0f131a);
+  background: var(--accent-tint, #f4f5f7);
+  color: var(--accent, #0f131a);
 }
 
 @media (max-width: 639.98px) {
@@ -376,7 +376,7 @@
 }
 
 .a7-editor .e5-sample-input:focus {
-  border-color: var(--accent, #0b66ff);
+  border-color: var(--accent, #0f131a);
   background: var(--surface, #ffffff);
 }
 
@@ -402,8 +402,8 @@
   padding: 6px 10px;
   border: 1px solid var(--border-soft, #e6e8ee);
   border-radius: 8px;
-  background: var(--accent-tint, #eef4ff);
-  color: var(--accent, #0b66ff);
+  background: var(--accent-tint, #f4f5f7);
+  color: var(--accent, #0f131a);
   font-size: var(--text-xs, 12px);
   font-weight: 500;
 }
@@ -585,14 +585,14 @@
   gap: 6px;
   padding: 14px 16px;
   border-radius: 12px;
-  background: var(--accent-tint, #eef4ff);
+  background: var(--accent-tint, #f4f5f7);
   font-size: 13px;
   line-height: 19px;
 }
 
 .e5-callout-title {
   margin: 0;
-  color: var(--accent, #0b66ff);
+  color: var(--accent, #0f131a);
   font-size: 13px;
   font-weight: 600;
 }
@@ -609,14 +609,14 @@
   border: 0;
   background: transparent;
   box-shadow: none;
-  color: var(--accent, #0b66ff);
+  color: var(--accent, #0f131a);
   font-size: 13px;
   font-weight: 600;
 }
 
 .a7-editor .e5-callout-link:hover:not(:disabled) {
   background: transparent;
-  color: var(--accent-hover, #0052d9);
+  color: var(--accent-hover, #27272a);
   text-decoration: underline;
 }
 
@@ -850,7 +850,7 @@
   border: 0;
   background: transparent;
   box-shadow: none;
-  color: var(--accent, #0b66ff);
+  color: var(--accent, #0f131a);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -859,7 +859,7 @@
 .a7-editor .e5-add-ai-btn:hover,
 .e5-add-ai-btn:hover {
   background: transparent;
-  color: var(--accent-hover, #0052d9);
+  color: var(--accent-hover, #27272a);
   text-decoration: underline;
 }
 
@@ -1155,10 +1155,12 @@
 
 .e5-share-link {
   align-self: flex-start;
-  color: var(--accent, var(--w-accent, #0b66ff));
+  color: var(--text, var(--w-ink, #0f131a));
   font-size: 13px;
   font-weight: 600;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--border, #d1d5df);
+  text-underline-offset: 3px;
 }
 
 .e5-share-link:hover {

@@ -5,8 +5,8 @@ import { markText, stepEntry, templatesForLanguage, triggerEntry, type BusinessC
 import { api, ApiError, type Workflow } from "./api";
 import { AppMark } from "./AppMark";
 import { useLanguage } from "./Language";
-import { LiquidBlueCanvas } from "./LiquidBlueCanvas";
 import { initials, type OnboardingState } from "./lib/onboarding";
+import { ContourLines } from "./motion-brew";
 import { pushToast } from "./Toast";
 import type { User } from "./Team";
 import { VectorMonogram } from "./VectorMonogram";
@@ -499,15 +499,14 @@ export function OnboardingPage({ user }: { user?: User }) {
         </div>
       </section>
 
-      {/* RIGHT 50%: Grayish Cropped Monogram Nodes (Step 1) -> Moving Cobalt Sky (Step 2) -> Liquid Silk Blue Waves (Step 3) */}
+      {/* RIGHT 50%: Light-blue Cropped Monogram Nodes (Step 1) -> Black/White ContourLines Stage (Steps 2-3) */}
       <section className="ob-right" aria-label={t("Workspace visual preview")}>
         <div className="ob-stage">
           <div className="ob-stage-layer ob-stage-monogram" data-active={step === 1 || undefined}>
             <VectorMonogram letter={monogramChar} />
           </div>
-          <div className="ob-stage-layer ob-stage-sky is-sky" data-active={step === 2 || undefined} />
-          <div className="ob-stage-layer ob-stage-liquid" data-active={step === 3 || undefined}>
-            {step === 3 && <LiquidBlueCanvas />}
+          <div className="ob-stage-layer ob-stage-contour" data-active={step >= 2 || undefined}>
+            {step >= 2 && <ContourLines color="#18181b" lines={14} speed={0.55} lift={0.85} />}
           </div>
           <div className="ob-stage-layer ob-identity-layer" data-active={step >= 2 || undefined}>
             <div className="ob-identity-preview">
@@ -526,10 +525,6 @@ export function OnboardingPage({ user }: { user?: User }) {
                     <span className="ob-id-tag">{t(selectedRoleCard.shortTag)}</span>
                   </div>
                 )}
-                <div className="ob-id-actions" aria-hidden="true">
-                  <span className="ob-id-btn is-primary">{t("New automation")}</span>
-                  <span className="ob-id-btn">{t("Build with AI")}</span>
-                </div>
               </div>
             </div>
           </div>

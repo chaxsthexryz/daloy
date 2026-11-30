@@ -11,23 +11,24 @@
   --w-muted: var(--muted, #5b6372);
   --w-line: var(--border-soft, #e6e8ee);
   --w-field: var(--border, #d1d5df);
-  --w-accent: var(--accent, #0b66ff);
-  --w-accent-hover: var(--accent-hover, #0052d9);
+  --w-accent: var(--accent, #0f131a);
+  --w-accent-hover: var(--accent-hover, #27272a);
   --w-on-accent: var(--on-accent, #ffffff);
-  --w-select: var(--accent-tint, #eef4ff);
+  --w-select: var(--accent-tint, #f4f5f7);
   --w-red: var(--bad, #c92a2a);
   --w-red-bg: var(--bad-bg, #fff1f1);
   --w-green: var(--ok, #15803d);
   --w-green-bg: var(--ok-bg, #ecfdf3);
   --w-warn: var(--warn, #685500);
   --w-warn-bg: var(--warn-bg, #fffbe6);
-  --w-focus: var(--focus, #0b66ff);
+  --w-focus: var(--focus, #0f131a);
 }
 
 .page.wk { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: none; min-height: 100%; margin: 0; padding: 0 0 36px; box-sizing: border-box; background: var(--w-canvas); color: var(--w-ink); font-family: var(--font-sans); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .wk :focus-visible { outline: 2px solid var(--w-focus); outline-offset: 2px; }
 .wk h1, .wk h2, .wk p { margin: 0; }
-.wk a { color: var(--w-accent); text-underline-offset: 3px; }
+.wk a { color: var(--w-ink); text-decoration-color: var(--w-field); text-underline-offset: 3px; }
+.wk a:hover { color: var(--w-ink); text-decoration-color: var(--w-ink); }
 .wk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Page head: Console Blocks surface header strip, cards below on --w-canvas. */

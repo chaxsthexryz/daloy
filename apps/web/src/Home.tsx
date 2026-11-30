@@ -8,6 +8,7 @@ import { AskRequest } from "./AskRequest";
 import { GitHubActivity } from "./GitHubActivity";
 import { useLanguage } from "./Language";
 import { LIVE_RUN_EVENT } from "./lib/live-runs";
+import { UsageRing } from "./motion-brew";
 import { OnboardingPrompt } from "./Onboarding";
 import { duration, PageHead, StatePill } from "./Runs";
 import type { User } from "./Team";
@@ -291,12 +292,6 @@ export function HomePage({
       ]
     : [];
 
-  // Compute Health Donut segments (circumference = 2 * pi * 54 = 339.29).
-  const C = 339.29;
-  const okLen = health.total > 0 ? (health.ok / health.total) * C : (data?.problems.length ?? 0) === 0 ? C : 0;
-  const waitLen = health.total > 0 ? (health.waiting / health.total) * C : 0;
-  const failLen = health.total > 0 ? Math.max(0, C - okLen - waitLen) : (data?.problems.length ?? 0) > 0 ? C : 0;
-
   // Connected apps list (real error/active apps first, then up to 4 quick-connect options).
   const sortedApps = [...connections]
     .filter((c) => c.provider in APP_NAMES)
@@ -539,52 +534,7 @@ export function HomePage({
                 </div>
 
                 <div className="hm-donut-wrap">
-                  <svg width="114" height="114" viewBox="0 0 140 140" role="img" aria-label={`${t("Health")}: ${health.pct}%`}>
-                    <circle cx="70" cy="70" r="54" fill="none" stroke="var(--border-soft)" strokeWidth="14" />
-                    {okLen > 0 && (
-                      <circle
-                        cx="70"
-                        cy="70"
-                        r="54"
-                        fill="none"
-                        stroke="var(--ok)"
-                        strokeWidth="14"
-                        strokeLinecap="round"
-                        strokeDasharray={`${okLen.toFixed(1)} ${C.toFixed(1)}`}
-                        transform="rotate(-90 70 70)"
-                      />
-                    )}
-                    {waitLen > 0 && (
-                      <circle
-                        cx="70"
-                        cy="70"
-                        r="54"
-                        fill="none"
-                        stroke="var(--warn-dot)"
-                        strokeWidth="14"
-                        strokeLinecap="round"
-                        strokeDasharray={`${waitLen.toFixed(1)} ${C.toFixed(1)}`}
-                        strokeDashoffset={(-okLen).toFixed(1)}
-                        transform="rotate(-90 70 70)"
-                      />
-                    )}
-                    {failLen > 0 && (
-                      <circle
-                        cx="70"
-                        cy="70"
-                        r="54"
-                        fill="none"
-                        stroke="var(--bad)"
-                        strokeWidth="14"
-                        strokeLinecap="round"
-                        strokeDasharray={`${failLen.toFixed(1)} ${C.toFixed(1)}`}
-                        strokeDashoffset={(-(okLen + waitLen)).toFixed(1)}
-                        transform="rotate(-90 70 70)"
-                      />
-                    )}
-                    <text x="70" y="68" textAnchor="middle" fill="var(--text)" fontSize="24" fontWeight="600">{health.pct}%</text>
-                    <text x="70" y="86" textAnchor="middle" fill="var(--muted)" fontSize="13" fontWeight="500">{t("Health")}</text>
-                  </svg>
+                  <UsageRing ok={health.ok} waiting={health.waiting} failed={health.failed} pct={health.pct} label={t("Health")} />
                   <div className="hm-donut-legend">
                     <span><i style={{ background: "var(--ok)" }} /> {t("Succeeded")}</span>
                     <span><i style={{ background: "var(--warn-dot)" }} /> {t("Waiting")}</span>

@@ -164,6 +164,7 @@
 }
 
 .cmd-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -174,17 +175,30 @@
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
-  transition: background-color 120ms var(--ease), color 120ms var(--ease);
+  transition: color 120ms var(--ease);
+}
+
+.cmd-item > * {
+  position: relative;
+  z-index: 1;
+}
+
+.cmd-item-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 8px;
+  background: var(--sunken);
 }
 
 .cmd-item:hover,
 .cmd-item[data-active] {
-  background: var(--sunken);
   color: var(--text);
 }
 
 .cmd-item[aria-current="page"] {
-  color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
 }
 
 .cmd-item-label {
@@ -297,11 +311,11 @@
   }
 
   .console-shell .sidebar nav > a.rail-link[aria-current="page"] {
-    background: var(--accent-tint);
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border-soft);
     font-weight: 600;
-    box-shadow: none;
+    box-shadow: var(--shadow-card);
   }
 
   .rail-group {

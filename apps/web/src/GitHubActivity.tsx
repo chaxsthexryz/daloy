@@ -1,5 +1,5 @@
 import "./rare-ui.css";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { RunSummary } from "./api";
 import { useLanguage } from "./Language";
@@ -189,7 +189,8 @@ export function GitHubActivity({
   const { t, language } = useLanguage();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState(() => ({ cols: Math.min(weeks, 26), cellSize: 16, gap: 4 }));
-  const [hovered, setHovered] = useState<{ day: ActivityDay; x: number; y: number } | null>(null);
+  const [hovered, setHovered] = useState<{ day: ActivityDay; col: number; row: number; x: number; y: number } | null>(null);
+  const [legendLevel, setLegendLevel] = useState<ActivityLevel | null>(null);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -217,10 +218,23 @@ export function GitHubActivity({
         <span className="tnum">
           <strong>{totalRuns}</strong> {t("recent runs tracked")}
         </span>
-        <span className="rare-gh-legend" aria-hidden="true">
+        <span className="rare-gh-legend">
           <span>{t("Less")}</span>
           {LEVELS.map((lv) => (
-            <i key={lv} className="rare-gh-legend-cell" data-level={lv} />
+            <button
+              key={lv}
+              type="button"
+              className="rare-gh-legend-btn"
+              aria-label={t("Highlight level {level}", { level: lv })}
+              aria-pressed={legendLevel === lv}
+              onPointerEnter={() => setLegendLevel(lv)}
+              onPointerLeave={() => setLegendLevel(null)}
+              onFocus={() => setLegendLevel(lv)}
+              onBlur={() => setLegendLevel(null)}
+              onClick={() => setLegendLevel((prev) => (prev === lv ? null : lv))}
+            >
+              <i className="rare-gh-legend-cell" data-level={lv} />
+            </button>
           ))}
           <span>{t("More")}</span>
         </span>
@@ -238,25 +252,39 @@ export function GitHubActivity({
         <div className="rare-gh-weeks" style={{ gap: layout.gap }} onPointerLeave={() => setHovered(null)}>
           {visibleWeeks.map((week, wIdx) => (
             <div key={wIdx} className="rare-gh-week" style={{ gap: layout.gap }}>
-              {week.map((day) => (
-                <button
-                  key={day.date}
-                  type="button"
-                  className="rare-gh-cell"
-                  data-level={day.level}
-                  style={{ width: layout.cellSize, height: layout.cellSize }}
-                  aria-label={t("{count} runs on {date}", { count: day.count, date: formatDayTip(day, language) })}
-                  onPointerEnter={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    setHovered({ day, x: rect.left + rect.width / 2, y: rect.top });
-                  }}
-                  onFocus={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    setHovered({ day, x: rect.left + rect.width / 2, y: rect.top });
-                  }}
-                  onBlur={() => setHovered(null)}
-                />
-              ))}
+              {week.map((day, dIdx) => {
+                const crosshair =
+                  legendLevel !== null
+                    ? day.level === legendLevel
+                      ? "lit"
+                      : "dim"
+                    : hovered
+                      ? hovered.col === wIdx || hovered.row === dIdx
+                        ? "lit"
+                        : "dim"
+                      : undefined;
+                const delayMs = Math.min(wIdx * 10 + dIdx * 14, 340);
+                return (
+                  <button
+                    key={day.date}
+                    type="button"
+                    className="rare-gh-cell"
+                    data-level={day.level}
+                    data-crosshair={crosshair}
+                    style={{ width: layout.cellSize, height: layout.cellSize, "--wave-delay": `${delayMs}ms` } as CSSProperties}
+                    aria-label={t("{count} runs on {date}", { count: day.count, date: formatDayTip(day, language) })}
+                    onPointerEnter={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setHovered({ day, col: wIdx, row: dIdx, x: rect.left + rect.width / 2, y: rect.top });
+                    }}
+                    onFocus={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setHovered({ day, col: wIdx, row: dIdx, x: rect.left + rect.width / 2, y: rect.top });
+                    }}
+                    onBlur={() => setHovered(null)}
+                  />
+                );
+              })}
             </div>
           ))}
         </div>

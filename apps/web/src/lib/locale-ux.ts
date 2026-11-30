@@ -118,4 +118,10 @@ export const uxTranslations: Record<string, string> = {
   "Turn one on": "Mag-on ng isa",
   "Search recent runs": "Hanapin ang mga kamakailang takbo",
   "Your account has {count} pending approvals assigned to you.": "May {count} nakabinbing approval na naka-assign sa iyo.",
+  "Disconnect {app}?": "Idiskonekta ang {app}?",
+  "Highlight level {level}": "I-highlight ang antas {level}",
+  "Delete {title}?": "Burahin ang {title}?",
+  "Delete {name}?": "Burahin ang {name}?",
+  "Hold to confirm": "Pindutin nang matagal para kumpirmahin",
+  "Confirmed": "Nakumpirma",
 };

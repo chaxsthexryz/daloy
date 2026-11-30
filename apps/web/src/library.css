@@ -74,14 +74,14 @@
   transition: border-color 140ms var(--ease);
 }
 .lib-card:hover { border-color: var(--border, #d1d5df); }
-.lib-card[data-selected] { border-color: var(--accent, #0b66ff); box-shadow: 0 0 0 1px var(--accent, #0b66ff); }
+.lib-card[data-selected] { border-color: var(--accent, #0f131a); box-shadow: 0 0 0 1px var(--accent, #0f131a); }
 .lib-card h3 { margin: 0; letter-spacing: -0.015em; font-size: 15px; font-weight: 600; }
 .lib-card .gp-sub { flex: 1 1 auto; }
 /* The title button stretches over the whole card, so a click anywhere opens the preview; the controls below sit above it. */
 .lib-open, .lib-open:hover:not(:disabled) { min-height: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; white-space: normal; cursor: pointer; box-shadow: none; }
 .lib-open::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
 .lib-open:focus-visible { outline: none; }
-.lib-open:focus-visible::after { outline: 2px solid var(--focus, #0b66ff); outline-offset: 2px; }
+.lib-open:focus-visible::after { outline: 2px solid var(--focus, #0f131a); outline-offset: 2px; }
 .lib-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: var(--text-xs, 13px); line-height: 18px; color: var(--text, #0f131a); }
 .lib-line > span { min-width: 76px; font-size: var(--text-xs, 13px); font-weight: 600; color: var(--muted, #5b6372); }
 .lib-line em { font-style: normal; color: var(--muted, #5b6372); }
@@ -170,7 +170,7 @@
   flex-direction: column;
   gap: 12px;
   padding: 20px;
-  border: 1px solid var(--accent, #0b66ff);
+  border: 1px solid var(--accent, #0f131a);
   border-radius: 12px;
   background: var(--surface, #ffffff);
   scroll-margin-block: 12px;
