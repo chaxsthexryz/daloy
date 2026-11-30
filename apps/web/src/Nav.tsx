@@ -518,7 +518,7 @@ export function Shell({ user, hash, onSignOut, children }: { user: User; hash: s
 }
 
 /** One automation's tabs: Steps (#/w/:id) and Activity. Opening an automation lands on Steps (decision 0164). */
-export function AutomationTabs({ id, here }: { id: string; here: "overview" | "activity" | "steps"; overview?: boolean }) {
+export function AutomationTabs({ id, here }: { id: string; here: "overview" | "activity" | "steps" | "versions"; overview?: boolean }) {
   const { t } = useLanguage();
   const tab = (key: typeof here, href: string, text: string) => (
     <a href={href} aria-current={here === key ? "page" : undefined}>

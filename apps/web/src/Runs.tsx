@@ -1,16 +1,19 @@
 import { useLanguage } from "./Language";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, type Run, type RunSummary, type StepRun, type Version, type Workflow } from "./api";
+import { AppMark } from "./AppMark";
 import { DeliveryList, type Delivery } from "./Connections";
 import { AutomationTabs } from "./Nav";
 import { AskRequest } from "./AskRequest";
-import { stepLabel } from "@daloy/engine";
+import { markText, stepEntry, stepLabel, TRIGGER_CATALOG, triggerEntry, triggerLabel, type Trigger } from "@daloy/engine";
 import { RunFlow } from "./FlowCanvas";
 import { handledFailure, runFlow, STATUS } from "./lib/run-flow";
 import "./operations.css";
 import "./activity.css";
 import { clock, longDate, startedAt } from "./lib/activity";
 import type { Draft } from "./lib/graph";
+import { LIVE_RUN_EVENT, type LiveRunChange } from "./lib/live-runs";
+import type { Language } from "./lib/locale";
 import { pollDelay, takingLonger } from "./lib/poll";
 import { fileRefs, fileSize } from "./lib/run-files";
 import { fixFor, ownerError, plainState, runKind, sentAlone } from "./lib/states";
@@ -152,9 +155,184 @@ export function PageHead({ title, sub, actions, tabs }: { title: string; sub?: R
   );
 }
 
-/** One automation's head (A8, A9): unified with Editor.tsx header chrome, status badge, segmented tabs, and actions. */
-export function WorkflowHead({ workflowId, wf, here, actions }: { workflowId: string; wf: (Workflow & { live: unknown }) | null; here: "activity" | "versions"; actions?: ReactNode }) {
+type WorkflowWithMeta = Omit<Workflow, "live"> & { live: unknown; latest?: unknown; trigger?: { type?: string } | null };
+
+const PlayIcon = () => (
+  <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M8 5.5v13l10.5-6.5z" />
+  </svg>
+);
+
+const DotsIcon = () => (
+  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+    <path d="M5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z" />
+  </svg>
+);
+
+const CloseIcon = () => (
+  <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
+const RunGlyph = ({ stateKey }: { stateKey: "done" | "waiting" | "needs_you" | "problem" | "working" }) => {
+  if (stateKey === "done") {
+    return (
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M5 13l4 4L19 7" />
+      </svg>
+    );
+  }
+  if (stateKey === "problem") {
+    return (
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M7 7l10 10M17 7L7 17" />
+      </svg>
+    );
+  }
+  if (stateKey === "needs_you") {
+    return (
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 7v6M12 17h.01" />
+      </svg>
+    );
+  }
+  if (stateKey === "waiting") {
+    return (
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="8" />
+        <path d="M12 8v4l2.5 1.5" />
+      </svg>
+    );
+  }
+  return (
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 4a8 8 0 1 0 8 8" />
+    </svg>
+  );
+};
+
+/** Safe media-query hook for desktop vs overlay drawer mode (defaults to desktop in SSR). */
+export function useWideDrawer(): boolean {
+  const query = "(min-width: 1000px)";
+  const [wide, setWide] = useState(() => (typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(query).matches : true));
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const m = window.matchMedia(query);
+    const on = () => setWide(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
+export type ActivityTab = "all" | "problems" | "tests";
+
+/** True when a run needs attention because it failed, a delivery failed, or a human must review it. */
+export function isProblemRun(r: Pick<RunSummary, "state" | "needsReview" | "deliveryFailed">): boolean {
+  return r.state === "failed" || r.needsReview || r.state === "needs_review" || Boolean(r.deliveryFailed);
+}
+
+/** Filters workflow runs by the Activity tab pill (All, Problems, Tests). */
+export function filterWorkflowRuns(runs: RunSummary[], tab: ActivityTab): RunSummary[] {
+  if (tab === "problems") return runs.filter(isProblemRun);
+  if (tab === "tests") return runs.filter((r) => r.test);
+  return runs;
+}
+
+/** Plain-language summary for the calm problem callout above the run list, or null when nothing is broken. */
+export function problemCalloutSummary(runs: RunSummary[], t: ReturnType<typeof useLanguage>["t"]): string | null {
+  const problems = runs.filter(isProblemRun);
+  if (problems.length === 0) return null;
+  if (problems.length === 1) {
+    const p = problems[0]!;
+    if ((p.needsReview || p.state === "needs_review") && p.state !== "failed") {
+      return t("1 run is waiting for your review.");
+    }
+    return t("1 run needs attention.");
+  }
+  const fixes = problems.map((p) => (p.error ? fixFor(p.error)?.label ?? ownerError(p.error) : "")).filter(Boolean);
+  if (fixes.length === problems.length && new Set(fixes).size === 1) {
+    return t("{count} runs had the same problem. One fix covers them.", { count: problems.length });
+  }
+  return t("{count} runs need attention.", { count: problems.length });
+}
+
+function triggerTitleFor(triggerType: string | null | undefined, language: Language): string | null {
+  if (!triggerType || !(triggerType in TRIGGER_CATALOG)) return null;
+  return triggerLabel(triggerType as Trigger["type"], language);
+}
+
+/** Owner-facing title for one RunRow card. */
+export function runCardTitle(r: RunSummary, triggerType: string | null | undefined, language: Language, t: ReturnType<typeof useLanguage>["t"]): string {
+  if (r.test) return t(runKind(r));
+  const triggerTitle = triggerTitleFor(triggerType, language);
+  if (triggerTitle && r.reference) return `${triggerTitle} · ${r.reference}`;
+  if (triggerTitle) return triggerTitle;
+  return r.reference ?? t(runKind(r));
+}
+
+/** Plain summary line under a RunRow title. */
+export function runCardSubtitle(r: RunSummary, t: ReturnType<typeof useLanguage>["t"]): string {
+  const s = plainState(r);
+  if (s.key === "problem" && r.error) return ownerError(r.error);
+  if (s.key === "needs_you") return t("Waiting for your review");
+  if (s.key === "waiting") return t("Waiting for a time or an approval");
+  if (s.key === "done") return s.note ? t(s.note) : t("All steps passed in {duration}.", { duration: t(duration(r.createdAt, r.finishedAt)) });
+  return `${t(runKind(r))} · ${t(duration(r.createdAt, r.finishedAt))}`;
+}
+
+/** Maps a step attempt's state and outcome to a plain pill style and label. */
+export function stepPillInfo(s: Pick<StepRun, "state" | "outcome">): { key: string; label: string } {
+  if (s.state === "failed" && s.outcome === "not_sent") return { key: "bad", label: "Not sent" };
+  if (s.state === "failed") return { key: "bad", label: "Failed" };
+  if (s.state === "succeeded") return { key: "done", label: "Done" };
+  if (s.state === "waiting") return { key: "warn", label: "Waiting" };
+  if (s.state === "needs_review") return { key: "needs_you", label: "Needs you" };
+  if (s.state === "running" || s.state === "pending") return { key: "working", label: "Working" };
+  if (s.state === "skipped") return { key: "neutral", label: "Skipped" };
+  if (s.state === "cancelled") return { key: "neutral", label: "Cancelled" };
+  return { key: "neutral", label: s.state };
+}
+
+/** One automation's head (A8, A9): unified with E1's 3-column header chrome, status chip, centered segmented tabs, and actions. */
+export function WorkflowHead({
+  workflowId,
+  wf,
+  here,
+  actions,
+}: {
+  workflowId: string;
+  wf: WorkflowWithMeta | null;
+  here: "activity" | "versions";
+  actions?: ReactNode;
+}) {
   const { t } = useLanguage();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const moreBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setMoreOpen(false);
+        moreBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [moreOpen]);
+
   const name = wf?.name ?? t("Automation");
   const isLive = !!wf?.live;
   const paused = !!wf?.pausedAt;
@@ -167,50 +345,106 @@ export function WorkflowHead({ workflowId, wf, here, actions }: { workflowId: st
           {wf && (
             <span
               className="a7-chip act-wf-chip"
-              data-live={isLive || undefined}
+              data-live={(isLive && !paused) || undefined}
               data-live-state={paused ? "waiting" : isLive ? "done" : undefined}
             >
+              {isLive && !paused && <i className="act-chip-dot" aria-hidden="true" />}
               {t(chipLabel)}
             </span>
           )}
         </div>
       </div>
+      <div className="act-wf-tabs">
+        <AutomationTabs id={workflowId} here={here} overview={!!wf?.setup && !!wf.live} />
+        <a href={`#/w/${workflowId}/versions`} aria-current={here === "versions" ? "page" : undefined}>{t("Versions")}</a>
+      </div>
       <div className="act-wf-side">
-        <div className="act-wf-tabs">
-          <AutomationTabs id={workflowId} here={here as "activity"} overview={!!wf?.setup && !!wf.live} />
-          <a href={`#/w/${workflowId}/versions`} aria-current={here === "versions" ? "page" : undefined}>{t("Versions")}</a>
-        </div>
-        {actions && <div className="act-actions">{actions}</div>}
+        {actions ?? (
+          <div className="act-actions" role="group" aria-label={t("Automation actions")}>
+            <div className="act-more-wrap" ref={moreRef}>
+              <button
+                ref={moreBtnRef}
+                type="button"
+                className="act-button act-icon-btn"
+                aria-label={t("More actions")}
+                aria-haspopup="menu"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((was) => !was)}
+              >
+                <DotsIcon />
+              </button>
+              {moreOpen && (
+                <div className="act-more-menu" role="menu" aria-label={t("More actions")}>
+                  <a role="menuitem" href={`#/w/${workflowId}`} onClick={() => setMoreOpen(false)}>{t("Edit steps")}</a>
+                  {here === "activity" ? (
+                    <a role="menuitem" href={`/runs/export.csv?workflowId=${workflowId}`} download onClick={() => setMoreOpen(false)}>{t("Download CSV")}</a>
+                  ) : (
+                    <a role="menuitem" href={`#/w/${workflowId}/runs`} onClick={() => setMoreOpen(false)}>{t("Activity")}</a>
+                  )}
+                </div>
+              )}
+            </div>
+            <a className="act-button act-play" href={`#/w/${workflowId}`}>
+              <PlayIcon />
+              {t("Test run")}
+            </a>
+            <a className="act-button blue" href={`#/w/${workflowId}`}>
+              {t("Publish")}
+            </a>
+          </div>
+        )}
       </div>
     </header>
   );
 }
 
-/** #/activity (O1): the latest 50 runs of every automation, or #/w/<id>/runs (A8): of one, beside its run details. */
+/** #/activity (O1): the latest 50 runs of every automation, or #/w/<id>/runs (A8, Frame 18): of one, with RunRow cards and detail drawer. */
 export function RunsPage({ workflowId, ask }: { workflowId?: string; ask?: boolean }) {
   const { t, language } = useLanguage();
-  const [wf, setWf] = useState<(Workflow & { live: unknown }) | null>(null);
+  const wide = useWideDrawer();
+  const [wf, setWf] = useState<WorkflowWithMeta | null>(null);
   const [filter, setFilter] = useState<keyof typeof FILTERS>("all");
+  const [tab, setTab] = useState<ActivityTab>("all");
   const [query, setQuery] = useState("");
   const [list, setList] = useState<RunSummary[] | null>(null);
+  const [listReload, setListReload] = useState(0);
   const [error, setError] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
+  const [closed, setClosed] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
+
   useEffect(() => {
-    if (workflowId) api<Workflow & { live: unknown }>("GET", `/workflows/${workflowId}`).then(setWf, (e: Error) => setError(e.message));
+    if (workflowId) api<WorkflowWithMeta>("GET", `/workflows/${workflowId}`).then(setWf, (e: Error) => setError(e.message));
   }, [workflowId]);
+
   useEffect(() => {
     let current = true;
-    const scope = workflowId ? `workflowId=${workflowId}` : `q=${encodeURIComponent(query.trim())}`;
-    api<RunSummary[]>("GET", `/runs?${scope}${FILTERS[filter]}`).then(
+    const url = workflowId
+      ? `/runs?workflowId=${workflowId}`
+      : `/runs?q=${encodeURIComponent(query.trim())}${FILTERS[filter]}`;
+    api<RunSummary[]>("GET", url).then(
       // Only the newest answer counts, so a slow search for "RE" never replaces the one for "REQ-7".
-      (l) => current && setList(l),
+      (l) => {
+        if (!current) return;
+        setList(l);
+        setError("");
+      },
       (e: Error) => current && setError(e.message),
     );
     return () => {
       current = false;
     };
-  }, [workflowId, filter, query]);
+  }, [workflowId, filter, query, listReload]);
+
+  useEffect(() => {
+    if (!workflowId || typeof window === "undefined") return;
+    const onLiveRun = (e: Event) => {
+      const detail = (e as CustomEvent<LiveRunChange>).detail;
+      if (detail?.run?.workflowId === workflowId) setListReload((n) => n + 1);
+    };
+    window.addEventListener(LIVE_RUN_EVENT, onLiveRun);
+    return () => window.removeEventListener(LIVE_RUN_EVENT, onLiveRun);
+  }, [workflowId]);
 
   const select = (
     <select aria-label={t("Status")} value={filter} onChange={(e) => setFilter(e.target.value as keyof typeof FILTERS)}>
@@ -282,89 +516,414 @@ export function RunsPage({ workflowId, ask }: { workflowId?: string; ask?: boole
     );
   }
 
-  const chosen = list?.find((r) => r.id === picked) ?? list?.[0] ?? null;
+  const allRuns = list ?? [];
+  const filtered = filterWorkflowRuns(allRuns, tab);
+  const problemCount = allRuns.filter(isProblemRun).length;
+  const problemBanner = problemCalloutSummary(allRuns, t);
+  const activeRunId = closed
+    ? null
+    : wide
+      ? (filtered.find((r) => r.id === picked)?.id ?? filtered[0]?.id ?? null)
+      : (filtered.find((r) => r.id === picked)?.id ?? null);
+  const drawerOpen = Boolean(activeRunId);
+  const countLine = list === null ? "" : allRuns.length === 1 ? t("1 run") : t("{count} runs", { count: allRuns.length });
+
+  const closeDrawer = () => {
+    setPicked(null);
+    setClosed(true);
+  };
+
   return (
     <main className="page act">
-      <WorkflowHead workflowId={workflowId} wf={wf} here="activity" actions={<a className="act-button" href={`/runs/export.csv?workflowId=${workflowId}`} download>{t("Download CSV")}</a>} />
-      <div className="act-split">
+      <WorkflowHead workflowId={workflowId} wf={wf} here="activity" />
+      <div className={drawerOpen && wide ? "act-split has-drawer" : "act-split"}>
         <section className="act-list motion-page" aria-labelledby="runs-h">
-          <div className="act-list-head">
-            <div>
-              <h2 id="runs-h">{t("Activity")}</h2>
-              <p>{t("Recent submissions, test runs and delivery outcomes for {name}.", { name: wf?.name ?? t("this automation") })}</p>
+          <div className="act-col">
+            <div className="act-list-head">
+              <div>
+                <h2 id="runs-h">{t("Runs")}</h2>
+                {countLine && <p>{countLine}</p>}
+              </div>
+              <div className="act-seg" role="tablist" aria-label={t("Filter runs")}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "all"}
+                  onClick={() => { setTab("all"); setClosed(false); }}
+                >
+                  {t("All")}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "problems"}
+                  onClick={() => { setTab("problems"); setClosed(false); }}
+                >
+                  {problemCount > 0 ? t("Problems {count}", { count: problemCount }) : t("Problems")}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "tests"}
+                  onClick={() => { setTab("tests"); setClosed(false); }}
+                >
+                  {t("Tests")}
+                </button>
+              </div>
             </div>
-            <div className="act-filters">{select}</div>
+            {problemBanner && (
+              <div className="act-callout error" role="status">
+                <span className="act-callout-ico" aria-hidden="true">!</span>
+                <span>{problemBanner}</span>
+              </div>
+            )}
+            {alert}
+            {list === null ? (
+              <p className="act-empty" role="status">{t("Loading…")}</p>
+            ) : filtered.length === 0 ? (
+              <p className="act-empty">
+                {t(tab === "problems" ? "No problem runs." : tab === "tests" ? "No test runs yet." : "No runs yet.")}
+              </p>
+            ) : (
+              <div className="act-run-list" role="list">
+                {filtered.map((r) => {
+                  const stateInfo = plainState(r);
+                  const isSelected = r.id === activeRunId;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      role="listitem"
+                      className="act-run-card"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        setPicked(r.id);
+                        setClosed(false);
+                      }}
+                    >
+                      <span className={`act-run-glyph ${stateInfo.key}`} aria-hidden="true">
+                        <RunGlyph stateKey={stateInfo.key} />
+                      </span>
+                      <span className="act-run-main">
+                        <span className="act-run-top">
+                          <span className="act-run-title">{runCardTitle(r, wf?.trigger?.type, language, t)}</span>
+                          <StatePill run={r} />
+                        </span>
+                        <span className={stateInfo.key === "problem" ? "act-run-sub error" : "act-run-sub"}>
+                          {runCardSubtitle(r, t)}
+                        </span>
+                      </span>
+                      <time className="act-run-time" dateTime={r.createdAt}>
+                        {startedAt(r.createdAt, Date.now(), language)}
+                      </time>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
-          {alert}
-          {empty ?? (
-            <table className="act-table">
-              {caption}
-              <thead>
-                <tr>
-                  <th scope="col">{t("Request")}</th>
-                  <th scope="col">{t("Started")}</th>
-                  <th scope="col">{t("Source")}</th>
-                  <th scope="col">{t("Outcome")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list!.map((r) => (
-                  // Pointer or keyboard focus on a row shows its steps in the panel; the link opens the full run.
-                  <tr key={r.id} data-selected={r.id === chosen?.id || undefined} onClick={() => setPicked(r.id)} onFocus={() => setPicked(r.id)}>
-                    <td className="ref">
-                      <a href={`#/runs/${r.id}`}>{r.reference ?? t(runKind(r))}</a>
-                      <span className="sub">{t(duration(r.createdAt, r.finishedAt))}</span>
-                    </td>
-                    <td data-label={t("Started")}><time dateTime={r.createdAt}>{startedAt(r.createdAt, Date.now(), language)}</time></td>
-                    <td data-label={t("Source")}>{t(runKind(r))}</td>
-                    <td className="bare">
-                      <StatePill run={r} />
-                      {ask && r.reference && <> <a href={`#/runs/${r.id}/ask`}>{t("Ask what happened")}</a></>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
         </section>
-        <RunPanel runId={chosen?.id ?? null} overview={wf?.setup && wf.live ? `#/a/${workflowId}` : null} />
+        {drawerOpen && !wide && <div className="act-drawer-backdrop" aria-hidden="true" onClick={closeDrawer} />}
+        {drawerOpen && (
+          <WorkflowRunDrawer
+            runId={activeRunId!}
+            ask={ask}
+            triggerType={wf?.trigger?.type}
+            overlay={!wide}
+            onClose={closeDrawer}
+            onRefresh={() => setListReload((n) => n + 1)}
+          />
+        )}
       </div>
     </main>
   );
 }
 
-/** A8's right-hand panel: the selected run's steps, numbered, with links to the full run. Hidden on a phone. */
-function RunPanel({ runId, overview }: { runId: string | null; overview: string | null }) {
+/** Frame 18 right-hand run detail drawer: step timeline with app marks, error callout with Connect/Retry, Explain and technician rows. */
+function WorkflowRunDrawer({
+  runId,
+  ask,
+  triggerType,
+  overlay,
+  onClose,
+  onRefresh,
+}: {
+  runId: string;
+  ask?: boolean;
+  triggerType?: string | null;
+  overlay: boolean;
+  onClose: () => void;
+  onRefresh: () => void;
+}) {
   const { t, language } = useLanguage();
-  const { run, error } = useRun(runId);
-  if (!runId) return <aside className="act-panel" aria-label={t("Run details")} />;
+  const [reload, setReload] = useState(0);
+  const { run, error } = useRun(runId, reload);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [deliveryFailed, setDeliveryFailed] = useState(false);
+  const [fixed, setFixed] = useState<Explanation["fixed"] | null>(null);
+  const [reply, setReply] = useState<{ text?: string; error?: string; modelFailed?: boolean } | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState("");
+
+  useEffect(() => {
+    setDraft(null);
+    if (!run) return;
+    api<Version>("GET", `/workflows/${run.workflowId}/versions/${run.version}`).then(
+      (v) => setDraft(v.definition as Draft),
+      () => setDraft(null),
+    );
+  }, [run?.workflowId, run?.version]);
+
+  const runStateKey = run ? plainState({ ...run, deliveryFailed }).key : null;
+  const stopped = runStateKey === "problem" || runStateKey === "needs_you";
+
+  useEffect(() => {
+    setFixed(null);
+    setReply(null);
+    setRetryError("");
+    if (!run || !stopped) return;
+    let live = true;
+    api<Explanation | null>("GET", `/runs/${run.id}/explanation`).then(
+      (e) => live && setFixed(e?.fixed ?? null),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [run?.id, stopped, runStateKey, language]);
+
+  useEffect(() => {
+    if (!overlay) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [overlay, onClose]);
+
+  const askSimpler = () => {
+    if (!run) return;
+    setAsking(true);
+    api<{ text: string }>("POST", `/runs/${run.id}/explanation/reword`, {})
+      .then((r) => setReply({ text: r.text }))
+      .catch((e) => setReply(e instanceof ApiError && e.status === 429 ? { error: e.message } : { modelFailed: true }))
+      .finally(() => setAsking(false));
+  };
+
+  const retryRun = async () => {
+    if (!run) return;
+    setRetrying(true);
+    setRetryError("");
+    try {
+      await api("POST", `/runs/${run.id}/retry`, {});
+      setReload((n) => n + 1);
+      onRefresh();
+    } catch (e) {
+      setRetryError((e as Error).message);
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const failedStep = run?.steps.find((s) => s.state === "failed") ?? run?.steps.at(-1);
+  const failedDef = failedStep ? draft?.steps.find((x) => x.id === failedStep.stepId) : undefined;
+  const failedLabel = failedDef ? stepLabel(failedDef.type, language) : failedStep?.stepId;
+  const headerTrigger = draft?.trigger ? triggerLabel(draft.trigger.type, language) : triggerTitleFor(triggerType, language);
+  const drawerTitle = run
+    ? run.state === "failed" && failedLabel
+      ? t("Stopped at {step}", { step: failedLabel })
+      : (run.reference ?? headerTrigger ?? t(runKind(run)))
+    : t("Run details");
+
+  const visibleFix = fixed?.fix
+    ? (fixed.fix.href === "#/settings/ai" ? { href: "#/settings", label: t("See plan and usage") } : fixed.fix)
+    : (run?.error ? fixFor(run.error, false) : null);
+
+  const canExplainInline = Boolean(run && stopped && (!fixed || fixed.aiExplain !== false));
+  const canExplainAsk = Boolean(run && !canExplainInline && ask && run.reference);
+
   return (
-    <aside className="act-panel motion-drawer" key={runId} aria-label={t("Run details")}>
-      <p className="act-eyebrow">{t("Run details")}</p>
+    <aside
+      className={overlay ? "act-panel act-drawer-open motion-drawer" : "act-panel motion-drawer"}
+      key={runId}
+      aria-label={t("Run details")}
+      role={overlay ? "dialog" : undefined}
+      aria-modal={overlay || undefined}
+    >
       {!run ? (
-        <p className="act-muted" role="status">{t(error ? "Couldn't load this run. Trying again." : "Loading…")}</p>
+        <div className="act-drawer-body">
+          <div className="act-drawer-top">
+            <p className="act-eyebrow">{t("Run details")}</p>
+            <button type="button" className="act-close-btn" aria-label={t("Close")} onClick={onClose}>
+              <CloseIcon />
+            </button>
+          </div>
+          <p className="act-muted" role="status">{t(error ? "Couldn't load this run. Trying again." : "Loading…")}</p>
+        </div>
       ) : (
-        <>
-          <h2>{run.reference ?? t(runKind(run))}</h2>
-          <p className="act-muted">{startedAt(run.createdAt, Date.now(), language)} · {t(runKind(run))}</p>
-          {run.steps.length === 0 ? (
+        <div className="act-drawer-body">
+          <div className="act-drawer-top">
+            <div className="act-drawer-meta">
+              <p className="act-drawer-kicker">
+                {t(runKind(run))} · <time dateTime={run.createdAt}>{startedAt(run.createdAt, Date.now(), language)}</time>
+              </p>
+              <div className="act-drawer-title-row">
+                <h2>{drawerTitle}</h2>
+                <StatePill run={{ ...run, deliveryFailed }} />
+              </div>
+            </div>
+            <button type="button" className="act-close-btn" aria-label={t("Close")} onClick={onClose}>
+              <CloseIcon />
+            </button>
+          </div>
+
+          {run.superseded && <p className="act-alert">{t(SUPERSEDED)}</p>}
+
+          {run.steps.length === 0 && !draft?.trigger ? (
             <p className="act-muted">{t("No steps have run yet.")}</p>
           ) : (
-            <ol className="act-steps">
-              {run.steps.map((s, i) => (
-                <li key={s.id}>
-                  <span className="act-num" aria-hidden="true">{i + 1}</span>
-                  <span className="title">{s.stepId}</span>
-                  <span className="note">{t(STEP_STATE[s.state] ?? s.state)} · {t(duration(s.createdAt, s.finishedAt))}</span>
+            <ol className="act-run-timeline">
+              {draft?.trigger && (
+                <li className="act-tl-item">
+                  <span className="act-tl-icon" data-tint aria-hidden="true">
+                    <AppMark decorative mark={triggerEntry(draft.trigger.type).mark} name={markText(triggerEntry(draft.trigger.type), language)} size={18} />
+                  </span>
+                  <span className="act-tl-body">
+                    <span className="act-tl-title">{triggerLabel(draft.trigger.type, language)}</span>
+                    <span className="act-tl-sub"><time dateTime={run.createdAt}>{clock(run.createdAt, true)}</time></span>
+                  </span>
+                  <span className="act-pill done">{t("Done")}</span>
                 </li>
-              ))}
+              )}
+              {run.steps.map((s) => {
+                const defStep = draft?.steps.find((x) => x.id === s.stepId);
+                const label = defStep ? stepLabel(defStep.type, language) : s.stepId;
+                const entry = defStep ? stepEntry(defStep.type) : null;
+                const pill = stepPillInfo(s);
+                const meta = [
+                  clock(s.createdAt, true),
+                  s.finishedAt ? t(duration(s.createdAt, s.finishedAt)) : "",
+                  s.branch ? `→ ${s.branch}` : "",
+                ].filter(Boolean).join(" · ");
+                return (
+                  <li key={s.id} className="act-tl-item">
+                    <span className="act-tl-icon" aria-hidden="true">
+                      <AppMark decorative mark={entry?.mark ?? "play"} name={entry ? markText(entry, language) : label} size={18} />
+                    </span>
+                    <span className="act-tl-body">
+                      <span className="act-tl-title">{label}</span>
+                      <span className="act-tl-sub">{meta}</span>
+                    </span>
+                    <span className={`act-pill ${pill.key}`}>{t(pill.label)}</span>
+                  </li>
+                );
+              })}
             </ol>
           )}
-          <div className="act-panel-actions">
-            <a className="act-button blue" href={`#/runs/${run.id}`}>{t("Open run detail")}</a>
-            {overview && <a className="act-button" href={overview}>{t("Back to overview")}</a>}
+
+          {(fixed || (stopped && run.error)) && (
+            <div className="act-drawer-fix">
+              <div className={runStateKey === "problem" ? "act-callout error stack" : "act-callout stack"} role="region" aria-label={t("Why it stopped")}>
+                <strong>{fixed?.headline ?? ownerError(run.error ?? "")}</strong>
+                {fixed?.lines.map((line, i) => <p key={i}>{line}</p>)}
+              </div>
+              {(visibleFix || run.state === "failed") && (
+                <div className="act-callout-actions">
+                  {visibleFix && (
+                    <a className="act-button blue" href={visibleFix.href}>
+                      {fixed?.fix ? visibleFix.label : t(visibleFix.label)}
+                    </a>
+                  )}
+                  {run.state === "failed" && (
+                    <button
+                      type="button"
+                      className={visibleFix ? "act-button" : "act-button blue"}
+                      disabled={retrying}
+                      onClick={() => void retryRun()}
+                    >
+                      {t("Retry")}
+                    </button>
+                  )}
+                </div>
+              )}
+              {run.state === "failed" && (
+                <p className="act-muted act-fix-note">{t("Retry runs the failed step again. Steps that already finished are not repeated.")}</p>
+              )}
+              {retryError && <p role="alert" className="act-alert error">{retryError}</p>}
+            </div>
+          )}
+
+          {run.state !== "failed" && (
+            <RunActions
+              run={run}
+              onDone={() => {
+                setReload((n) => n + 1);
+                onRefresh();
+              }}
+            />
+          )}
+
+          <RunDeliveries runId={run.id} onLoad={(l) => setDeliveryFailed(l.some((d) => d.state === "failed"))} />
+
+          <div className="act-drawer-rows">
+            {canExplainInline && (
+              <div className="act-drawer-row">
+                <div className="act-row">
+                  <span className="act-row-label">
+                    {t("Explain in simpler words")}
+                    <small>{t("Uses 1 AI action")}</small>
+                  </span>
+                  <button
+                    type="button"
+                    className="act-button"
+                    aria-label={t("Explain in simpler words (uses 1 AI action)")}
+                    disabled={asking}
+                    onClick={askSimpler}
+                  >
+                    {t(asking ? "Asking the AI model…" : "Explain")}
+                  </button>
+                </div>
+                {reply?.text !== undefined && (
+                  <div className="act-explain-body">
+                    <p className="act-muted">{t("Written by the AI model. Check it against the details above.")}</p>
+                    <p>{reply.text}</p>
+                  </div>
+                )}
+                {reply?.error && <p role="alert" className="act-alert error act-explain-body">{reply.error}</p>}
+                {reply?.modelFailed && <p role="alert" className="act-alert error act-explain-body">{t("The AI model could not answer.")}</p>}
+              </div>
+            )}
+            {canExplainAsk && (
+              <div className="act-drawer-row">
+                <div className="act-row">
+                  <span className="act-row-label">{t("Explain in simpler words")}</span>
+                  <a className="act-button" href={`#/runs/${run.id}/ask`}>{t("Explain")}</a>
+                </div>
+              </div>
+            )}
+            <details className="act-drawer-row technician">
+              <summary>
+                <span>{t("Details for a technician")}</span>
+                <span className="act-summary-show" aria-hidden="true">{t("Show")}</span>
+              </summary>
+              <div className="act-tech-body">
+                <p className="act-muted">
+                  {t("Raw state: {state} · version v{version} · {kind}", { state: run.state, version: run.version, kind: t(kind(run)) })}
+                </p>
+                {run.error && <pre aria-label={t("Full error")}>{run.error}</pre>}
+                <h3>{t("Trigger data")}</h3>
+                <pre aria-label={t("Trigger data")}>{json(run.triggerPayload)}</pre>
+                <h3>{t("Steps")}</h3>
+                <RunResult run={run} />
+                <div className="act-panel-actions">
+                  <a className="act-button" href={`#/runs/${run.id}`}>{t("Open run detail")}</a>
+                  <a className="act-button" href={`#/w/${run.workflowId}?from=${run.id}`}>{t("Test with this data")}</a>
+                </div>
+              </div>
+            </details>
           </div>
-        </>
+        </div>
       )}
     </aside>
   );

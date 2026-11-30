@@ -1,12 +1,35 @@
 import { useLanguage } from "./Language";
 import { useEffect, useState } from "react";
 import { api, type Version, type VersionSummary, type Workflow } from "./api";
-import { WorkflowHead } from "./Runs";
+import { AppMark } from "./AppMark";
+import { WorkflowHead, useWideDrawer } from "./Runs";
+import { markText, STEP_CATALOG, stepEntry, stepLabel, TRIGGER_CATALOG, triggerEntry, triggerLabel, type Step, type Trigger } from "@daloy/engine";
 import "./activity.css";
 import { startedAt } from "./lib/activity";
 import { canRollbackVersion, describeChange, jsonDiff, type Change } from "./lib/diff";
+import type { Draft } from "./lib/graph";
 
-type Opened = Workflow & { live: Version | null };
+type Opened = Omit<Workflow, "live"> & { live: Version | null };
+
+const CloseIcon = () => (
+  <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
+/** Badge key and label for one saved version card. */
+export function versionBadge(v: Pick<VersionSummary, "version" | "published">, liveVersion?: number): { key: "live" | "draft" | "earlier"; label: string } {
+  if (v.version === liveVersion) return { key: "live", label: "Live" };
+  if (!v.published) return { key: "draft", label: "Draft" };
+  return { key: "earlier", label: "Earlier" };
+}
+
+/** Which version to compare `selected` against: the Live version if viewing another version, otherwise the preceding version. */
+export function versionCompareTarget(selected: number, liveVersion?: number): { target: number | null; againstLive: boolean } {
+  if (liveVersion && selected !== liveVersion) return { target: liveVersion, againstLive: true };
+  if (selected > 1) return { target: selected - 1, againstLive: false };
+  return { target: null, againstLive: false };
+}
 
 function ChangeLine({ c, before, after }: { c: Change; before: unknown; after: unknown }) {
   const { t, language } = useLanguage();
@@ -22,15 +45,18 @@ function ChangeLine({ c, before, after }: { c: Change; before: unknown; after: u
 }
 
 /**
- * #/w/<id>/versions (A9, Doop frame RKizMLFkzD): every saved version, the changes the selected one made against the
- * version before it, and rollback. A rollback publishes the old definition as a new version, so history is never rewritten.
+ * #/w/<id>/versions (A9, Doop frame 19): version cards (Live, Draft, Earlier), collapsible unpublished draft snapshots,
+ * and a detail drawer comparing against the live or earlier version with "Restore as a draft" and "Open in Steps".
  */
 export function VersionsPage({ workflowId }: { workflowId: string }) {
   const { t, language } = useLanguage();
+  const wide = useWideDrawer();
   const [wf, setWf] = useState<Opened | null>(null);
   const [list, setList] = useState<VersionSummary[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
-  const [diff, setDiff] = useState<{ version: Version; previous: Version | null; changes: Change[] } | null>(null);
+  const [closed, setClosed] = useState(false);
+  const [diff, setDiff] = useState<{ version: Version; base: Version | null; againstLive: boolean; changes: Change[] } | null>(null);
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState({ text: "", error: false });
 
   const load = async () => {
@@ -43,133 +69,322 @@ export function VersionsPage({ workflowId }: { workflowId: string }) {
     load().catch((e: Error) => setMessage({ text: e.message, error: true }));
   }, [workflowId]);
 
+  const liveVersion = wf?.live?.version;
+  const activeVersion = closed ? null : wide ? (selected ?? liveVersion ?? list?.[0]?.version ?? null) : selected;
+  const drawerOpen = activeVersion !== null;
+
   useEffect(() => {
-    if (selected === null) return;
+    if (activeVersion === null) return;
     setDiff(null);
+    let current = true;
     const get = (v: number) => api<Version>("GET", `/workflows/${workflowId}/versions/${v}`);
+    const { target, againstLive } = versionCompareTarget(activeVersion, liveVersion);
     void (async () => {
-      const version = await get(selected);
-      const previous = selected > 1 ? await get(selected - 1).catch(() => null) : null;
-      setDiff({ version, previous, changes: previous ? jsonDiff(previous.definition, version.definition) : [] });
-    })().catch((e: Error) => setMessage({ text: e.message, error: true }));
-  }, [workflowId, selected]);
+      const version = await get(activeVersion);
+      const base = target === null
+        ? null
+        : againstLive && wf?.live?.version === target && wf.live.definition
+          ? wf.live
+          : await get(target).catch(() => null);
+      if (!current) return;
+      setDiff({
+        version,
+        base,
+        againstLive: Boolean(againstLive && base),
+        changes: base ? jsonDiff(base.definition, version.definition) : [],
+      });
+    })().catch((e: Error) => current && setMessage({ text: e.message, error: true }));
+    return () => {
+      current = false;
+    };
+  }, [workflowId, activeVersion, liveVersion]);
+
+  useEffect(() => {
+    if (wide || !drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelected(null);
+        setClosed(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [wide, drawerOpen]);
+
+  const restoreAsDraft = async () => {
+    if (!diff || busy) return;
+    setBusy(true);
+    try {
+      const v = await api<VersionSummary>("POST", `/workflows/${workflowId}/versions`, { definition: diff.version.definition, publish: false });
+      setMessage({ text: t("Draft version {version} saved from version {previous}.", { version: v.version, previous: diff.version.version }), error: false });
+      setSelected(v.version);
+      setClosed(false);
+      await load();
+    } catch (e) {
+      setMessage({ text: (e as Error).message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const rollback = async () => {
-    if (!diff) return;
+    if (!diff || busy) return;
+    setBusy(true);
     try {
       const v = await api<VersionSummary>("POST", `/workflows/${workflowId}/versions`, { definition: diff.version.definition, publish: true });
       setMessage({ text: t("Version {version} is live, with the definition of version {previous}.", { version: v.version, previous: diff.version.version }), error: false });
       setSelected(v.version);
+      setClosed(false);
       await load();
     } catch (e) {
       setMessage({ text: (e as Error).message, error: true });
+    } finally {
+      setBusy(false);
     }
   };
 
-  const liveVersion = wf?.live?.version;
+  const closeDrawer = () => {
+    setSelected(null);
+    setClosed(true);
+  };
+
   const published = list?.filter((v) => v.published) ?? [];
   const drafts = list?.filter((v) => !v.published) ?? [];
-  const table = (rows: VersionSummary[], label: string) => (
-    <table className="act-table" aria-label={label}>
-      <thead>
-        <tr>
-          <th scope="col">{t("Version")}</th>
-          <th scope="col">{t("Saved")}</th>
-          <th scope="col">{t("Status")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((v) => (
-          <tr key={v.id} data-selected={v.version === selected || undefined}>
-            <td className="bare">
-              <button type="button" className="act-version" aria-pressed={v.version === selected} onClick={() => setSelected(v.version)}>
-                <span>{t("Version {version}", { version: v.version })}</span>
-                {v.version === liveVersion && <span className="act-pill done">{t("Live")}</span>}
-              </button>
-            </td>
-            <td data-label={t("Saved")}><time dateTime={v.createdAt}>{startedAt(v.createdAt, Date.now(), language)}</time></td>
-            <td data-label={t("Status")}>{t(v.version === liveVersion ? "Live" : v.published ? "Published" : "Draft")}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+  const latestVersion = list?.[0]?.version;
+
+  const renderCards = (rows: VersionSummary[]) => (
+    <div className="act-ver-list" role="list">
+      {rows.map((v) => {
+        const badge = versionBadge(v, liveVersion);
+        const isSelected = v.version === activeVersion;
+        const when = startedAt(v.createdAt, Date.now(), language);
+        const rightNote = v.version === 1
+          ? t("First version")
+          : diff && diff.version.version === v.version && diff.againstLive && diff.base && diff.changes.length === 0
+            ? t("Same steps as version {version}", { version: diff.base.version })
+            : "";
+        return (
+          <button
+            key={v.id}
+            type="button"
+            role="listitem"
+            className="act-ver-card"
+            aria-pressed={isSelected}
+            onClick={() => {
+              setSelected(v.version);
+              setClosed(false);
+            }}
+          >
+            <span className="act-ver-main">
+              <span className="act-ver-top">
+                <span className="act-ver-title">{t("Version {version}", { version: v.version })}</span>
+                <span className={`act-pill ${badge.key === "live" ? "done" : "neutral"}`}>
+                  {badge.key === "live" && <i className="act-chip-dot" aria-hidden="true" />}
+                  {t(badge.label)}
+                </span>
+              </span>
+              <span className="act-ver-sub">
+                <time dateTime={v.createdAt}>{v.published ? t("Published {date}", { date: when }) : t("Saved {date}", { date: when })}</time>
+              </span>
+            </span>
+            {rightNote && <span className="act-ver-note">{rightNote}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const def = (diff?.version.definition ?? null) as Partial<Draft> | null;
+  const triggerType = def?.trigger?.type;
+  const hasTrigger = Boolean(triggerType && triggerType in TRIGGER_CATALOG);
+  const steps = Array.isArray(def?.steps) ? (def.steps as Step[]) : [];
+  const selectedBadge = diff ? versionBadge(diff.version, liveVersion) : null;
+  const isAlreadyLatestDraft = Boolean(diff && activeVersion === latestVersion && !diff.version.published);
+  const isAlreadyLiveOnly = Boolean(diff && activeVersion === liveVersion && activeVersion === latestVersion);
+  const canRestoreDraft = Boolean(diff && !isAlreadyLatestDraft && !isAlreadyLiveOnly);
+  const allowRollback = Boolean(
+    diff &&
+      activeVersion !== null &&
+      activeVersion !== liveVersion &&
+      canRollbackVersion({ version: activeVersion, latestVersion, liveVersion, published: diff.version.published }),
   );
 
   return (
     <main className="page act">
       <WorkflowHead workflowId={workflowId} wf={wf} here="versions" />
-      <div className="act-split">
+      <div className={drawerOpen && wide ? "act-split has-drawer" : "act-split"}>
         <section className="act-list motion-page" aria-labelledby="versions-h">
-          <div className="act-list-head">
-            <div>
-              <h2 id="versions-h">{t("Version history")}</h2>
-              <p>{t("Compare a saved version with the one before it.")}</p>
+          <div className="act-col">
+            <div className="act-list-head">
+              <div>
+                <h2 id="versions-h">{t("Versions")}</h2>
+                <p>{t("Every publish is kept. Restoring never changes what is live until you publish.")}</p>
+              </div>
             </div>
+            <p role="status" className={`act-alert ${message.error ? "error" : "ok"}`} hidden={!message.text}>
+              {message.text}
+            </p>
+            {list === null ? (
+              <p className="act-empty" role="status">{t("Loading…")}</p>
+            ) : list.length === 0 ? (
+              <p className="act-empty">{t("Nothing saved yet.")}</p>
+            ) : (
+              <>
+                {published.length === 0 ? <p className="act-muted">{t("No published versions yet.")}</p> : renderCards(published)}
+                {drafts.length > 0 && (
+                  <details className="act-drafts" open={published.length === 0}>
+                    <summary>
+                      {drafts.length === 1
+                        ? t("1 draft that was never published")
+                        : t("{count} drafts that were never published", { count: drafts.length })}
+                    </summary>
+                    {renderCards(drafts)}
+                  </details>
+                )}
+              </>
+            )}
           </div>
-          <p role="status" className={`act-alert ${message.error ? "error" : "ok"}`} hidden={!message.text}>
-            {message.text}
-          </p>
-          {list === null ? (
-            <p className="act-muted" role="status">{t("Loading…")}</p>
-          ) : list.length === 0 ? (
-            <p className="act-muted">{t("Nothing saved yet.")}</p>
-          ) : (
-            <>
-              {published.length === 0 ? <p className="act-muted">{t("No published versions yet.")}</p> : table(published, t("Versions"))}
-              {drafts.length > 0 && (
-                <details className="act-drafts" open={published.length === 0}>
-                  <summary>{t("Show draft versions ({count})", { count: drafts.length })}</summary>
-                  <p className="act-muted">{t("Saved or test-run, never published.")}</p>
-                  {table(drafts, t("Draft versions"))}
-                </details>
-              )}
-            </>
-          )}
         </section>
-        <aside className="act-panel act-diff" aria-labelledby="diff-heading">
-          {selected !== null && (
-            <div className="motion-drawer" key={selected}>
-              <p className="act-eyebrow">
-                {selected > 1 ? t("Version {version} compared with version {previous}", { version: selected, previous: selected - 1 }) : t("The first version")}
-              </p>
-              <h2 id="diff-heading">{t("Version {version}", { version: selected })}</h2>
+
+        {drawerOpen && !wide && <div className="act-drawer-backdrop" aria-hidden="true" onClick={closeDrawer} />}
+        {drawerOpen && (
+          <aside
+            className={!wide ? "act-panel act-diff act-drawer-open motion-drawer" : "act-panel act-diff motion-drawer"}
+            aria-labelledby="diff-heading"
+            role={!wide ? "dialog" : undefined}
+            aria-modal={!wide || undefined}
+          >
+            <div className="act-drawer-body" key={activeVersion}>
+              <div className="act-drawer-top">
+                <div className="act-drawer-meta">
+                  {diff && (
+                    <p className="act-drawer-kicker">
+                      {diff.version.published
+                        ? t("Published {date}", { date: startedAt(diff.version.createdAt, Date.now(), language) })
+                        : t("Saved {date}", { date: startedAt(diff.version.createdAt, Date.now(), language) })}
+                    </p>
+                  )}
+                  <div className="act-drawer-title-row">
+                    <h2 id="diff-heading">{t("Version {version}", { version: activeVersion! })}</h2>
+                    {selectedBadge && (
+                      <span className={`act-pill ${selectedBadge.key === "live" ? "done" : "neutral"}`}>
+                        {selectedBadge.key === "live" && <i className="act-chip-dot" aria-hidden="true" />}
+                        {t(selectedBadge.label)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button type="button" className="act-close-btn" aria-label={t("Close")} onClick={closeDrawer}>
+                  <CloseIcon />
+                </button>
+              </div>
+
               {!diff ? (
                 <p className="act-muted" role="status">{t("Loading…")}</p>
               ) : (
                 <>
-                  <p>
-                    <span className={`act-pill ${diff.version.published ? "done" : ""}`}>{t(diff.version.version === liveVersion ? "Live" : diff.version.published ? "Published" : "Draft")}</span>
-                  </p>
-                  <p className="act-muted">
-                    {selected === 1 ? t("Nothing to compare: this is where the automation started.") : t(diff.changes.length === 1 ? "{count} change against version {version}." : "{count} changes against version {version}.", { count: diff.changes.length, version: selected - 1 })}
-                  </p>
-                  {diff.changes.length > 0 && (
-                    <ul className="act-changes" aria-label={t("Changes")}>
-                      {diff.changes.map((c) => (
-                        <ChangeLine key={`${c.kind}:${c.path}`} c={c} before={diff.previous?.definition} after={diff.version.definition} />
-                      ))}
-                    </ul>
-                  )}
-                  {selected !== liveVersion && (() => {
-                    const latestVersion = list?.[0]?.version;
-                    const allowRollback = canRollbackVersion({ version: selected, latestVersion, liveVersion, published: diff.version.published });
-                    return (
+                  <section className="act-ver-compare" aria-label={t("Version details")}>
+                    <p className="act-eyebrow">
+                      {diff.againstLive && diff.base
+                        ? t("Compared with live version {version}", { version: diff.base.version })
+                        : diff.base
+                          ? t("Version {version} compared with version {previous}", { version: activeVersion!, previous: diff.base.version })
+                          : t("The first version")}
+                    </p>
+                    {!diff.base ? (
+                      <p className="act-muted">{t("Nothing to compare: this is where the automation started.")}</p>
+                    ) : diff.changes.length === 0 ? (
+                      <p className="act-muted">
+                        {t(
+                          diff.againstLive
+                            ? "Same steps, same settings. Restoring it would not change how this automation runs."
+                            : "No differences found.",
+                        )}
+                      </p>
+                    ) : (
                       <>
-                        <button type="button" className="act-button blue" disabled={!allowRollback} onClick={rollback}>{t("Roll back to v{version}", { version: selected })}</button>
-                        {!allowRollback && (
+                        {!diff.againstLive && (
                           <p className="act-muted">
-                            {t(!diff.version.published ? "Draft versions have not been published yet. Open the editor and turn it on to publish." : "This is already the latest version.")}
+                            {t(diff.changes.length === 1 ? "{count} change against version {version}." : "{count} changes against version {version}.", {
+                              count: diff.changes.length,
+                              version: diff.base.version,
+                            })}
                           </p>
                         )}
+                        <ul className="act-changes" aria-label={t("Changes")}>
+                          {diff.changes.map((c) => (
+                            <ChangeLine key={`${c.kind}:${c.path}`} c={c} before={diff.base?.definition} after={diff.version.definition} />
+                          ))}
+                        </ul>
                       </>
-                    );
-                  })()}
-                  <p className="act-muted">{t("Rolling back publishes that definition as a new version. The earlier history stays as it is.")}</p>
+                    )}
+                  </section>
+
+                  {(hasTrigger || steps.length > 0) && (
+                    <section className="act-ver-steps-wrap" aria-labelledby="ver-steps-h">
+                      <h3 id="ver-steps-h" className="act-ver-steps-head">{t("Steps in this version")}</h3>
+                      <ul className="act-ver-steps">
+                        {hasTrigger && (
+                          <li>
+                            <span className="act-ver-step-ico" data-tint aria-hidden="true">
+                              <AppMark
+                                decorative
+                                mark={triggerEntry(triggerType as Trigger["type"]).mark}
+                                name={markText(triggerEntry(triggerType as Trigger["type"]), language)}
+                                size={18}
+                              />
+                            </span>
+                            <span className="act-ver-step-label">{triggerLabel(triggerType as Trigger["type"], language)}</span>
+                          </li>
+                        )}
+                        {steps.map((s) => {
+                          const known = s.type in STEP_CATALOG;
+                          const entry = known ? stepEntry(s.type) : null;
+                          const label = known ? stepLabel(s.type, language) : s.id;
+                          return (
+                            <li key={s.id}>
+                              <span className="act-ver-step-ico" aria-hidden="true">
+                                <AppMark decorative mark={entry?.mark ?? "play"} name={entry ? markText(entry, language) : label} size={18} />
+                              </span>
+                              <span className="act-ver-step-label">{label}</span>
+                              {s.disabled && <span className="act-pill neutral">{t("Turned off")}</span>}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  )}
+
+                  <div className="act-ver-foot">
+                    <div className="act-ver-foot-actions">
+                      <button type="button" className="act-button blue" disabled={!canRestoreDraft || busy} onClick={() => void restoreAsDraft()}>
+                        {t("Restore as a draft")}
+                      </button>
+                      <a className="act-button" href={`#/w/${workflowId}`}>{t("Open in Steps")}</a>
+                      {allowRollback && (
+                        <button type="button" className="act-button" disabled={busy} onClick={() => void rollback()}>
+                          {t("Roll back to v{version}", { version: activeVersion! })}
+                        </button>
+                      )}
+                    </div>
+                    <p className="act-muted act-ver-foot-note">
+                      {isAlreadyLatestDraft
+                        ? t("This is already the latest draft.")
+                        : isAlreadyLiveOnly
+                          ? t("This is already the live version.")
+                          : liveVersion && activeVersion !== liveVersion
+                            ? t("Restoring makes a new draft from version {version}. Version {live} keeps running until you publish.", {
+                                version: activeVersion!,
+                                live: liveVersion,
+                              })
+                            : t("Restoring makes a new draft from version {version}.", { version: activeVersion! })}
+                    </p>
+                  </div>
                 </>
               )}
             </div>
-          )}
-        </aside>
+          </aside>
+        )}
       </div>
     </main>
   );
