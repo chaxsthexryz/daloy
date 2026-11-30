@@ -1,10 +1,12 @@
 import "./editor.css";
+import "./editor-overlays.css";
 import { useLanguage } from "./Language";
 import { canSendAlone, definitionSchema, destination, markText, stepBranches, stepEntry, stepLabel, STEP_NOTE_MAX, triggerEntry, triggerLabel, type FormField, type ReadinessReport, type Step, type StepErrorPolicy, type Trigger } from "@daloy/engine";
 import { OUTSIDE_STEPS } from "@daloy/engine";
 import { AppMark } from "./AppMark";
 import { Background, Panel, ReactFlow, type NodeChange } from "@xyflow/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { AskAi } from "./AiDraft";
 import { FormEmbed } from "./FormEmbed";
 import { shareable, ShareSheet } from "./SharePanel";
 import { api, checkWorkflowReadiness, FINISHED, type Run, type RunSummary, type Version, type Workflow } from "./api";
@@ -12,7 +14,7 @@ import { DropLine, editorEdgeTypes, editorNodeTypes, FlowAutoFit, flowAriaLabels
 import { StepAttempt, useRun } from "./Runs";
 import { ADDABLE, addStep, blankDraft, canMove, connectSteps, duplicateStep, moveStep, readCopiedStep, removeStep, setDisabled, toFlow, type AddableType, type ConnectError, type Draft } from "./lib/graph";
 import { record, redo, startHistory, undo } from "./lib/history";
-import { Popover, Sheet, useMedia, usePhone } from "./Sheet";
+import { ConfirmSheet, Popover, Sheet, useMedia, usePhone } from "./Sheet";
 import { chosenFor, insertables, nextPaths, upstreamIds, openExits, setupLeft, unconnectedNodes, type ConnInfo } from "./lib/editor";
 import { isLiveRunFinished, LIVE_RUN_EVENT, type LiveRunChange } from "./lib/live-runs";
 import { runFlow } from "./lib/run-flow";
@@ -26,7 +28,9 @@ import { EmailSource } from "./EmailSource";
 import { GoogleTriggerSettings } from "./GoogleTriggerSettings";
 import { MailboxTriggerSettings } from "./MailboxTriggerSettings";
 import { RecordTriggerSettings } from "./RecordTriggerSettings";
-import { ExplainSheet, TurnOnSheet } from "./Guide";
+import { ExplainDrawer, TestRunDrawer, TurnOnSheet } from "./Guide";
+import { StepListCard } from "./StepListCard";
+import { AddStepPopover } from "./AddStepPopover";
 import { MonitorTriggerSettings } from "./MonitorTriggerSettings";
 import { testState, type SampleResult } from "./lib/guide";
 import { parseSample, variableGroups } from "./lib/variables";
@@ -47,7 +51,27 @@ const below = (el: Element): Point => {
   const r = el.getBoundingClientRect();
   return { x: r.left, y: r.bottom };
 };
-type MenuItem = { label: string; keys?: string; run: () => void };
+type MenuIcon =
+  | "explain"
+  | "share"
+  | "versions"
+  | "save"
+  | "rename"
+  | "pause"
+  | "resume"
+  | "delete"
+  | "play"
+  | "add"
+  | "up"
+  | "down"
+  | "duplicate"
+  | "copy"
+  | "connect"
+  | "disable"
+  | "enable"
+  | "paste"
+  | "fit";
+type MenuItem = { label: string; subtitle?: string; icon?: MenuIcon; keys?: string; danger?: boolean; dividerBefore?: boolean; run: () => void };
 
 /** Why connectSteps refused, in words. The panel's Connect to and a drag on the canvas say the same. */
 function connectReason(e: ConnectError, t: (source: string, values?: Record<string, string | number>) => string) {
@@ -65,29 +89,30 @@ type Loaded = Workflow & { trigger: { id: string; type: string; webhookPath: str
 // Tomorrow at 10:00 in the field's own zone, which is on any slot grid that divides the hours evenly.
 const tomorrowAtTen = () => `${new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}T10:00`;
 
-function samplePayload(trigger: Trigger, resourceId = "a resource id from the Resources page"): string {
-  if (trigger.type === "email") return JSON.stringify({ from: "ana@example.com", replyTo: "ana@example.com", to: ["inquiries@example.com"], subject: "Website inquiry", text: "I would like a quote.", messageId: "sample-inquiry@example.com", receivedAt: new Date().toISOString() }, null, 2);
-  if (trigger.type === "meta_dm") return JSON.stringify({ channel: trigger.config.channel === "instagram" ? "instagram" : "messenger", senderId: "1234567890", messageId: "m_sample_1", text: "Here is my GCash receipt.", timestamp: new Date().toISOString(), image: [] }, null, 2);
-  if (trigger.type === "whatsapp_message") return JSON.stringify({ channel: "whatsapp", senderId: "639171234567", senderName: "Ana Reyes", messageId: "wamid.sample_1", text: "Here is my GCash receipt.", timestamp: new Date().toISOString(), image: [] }, null, 2);
-  if (trigger.type === "telegram_message") return JSON.stringify({ chatId: "123456789", chatType: "private", fromId: "123456789", fromName: "Ana Reyes", username: "anareyes", messageId: 42, updateId: 1001, date: "2026-11-23T09:15:00.000Z", text: "What's on my schedule today?", fileRefused: false, conversation: { id: "sample", channel: "telegram", turn: 1, fields: {}, history: "user: What's on my schedule today?" } }, null, 2);
-  if (trigger.type === "shopify_order") return JSON.stringify({ order_id: "820982911946154508", order_number: "#1001", customer_name: "Ana Reyes", customer_email: "ana@example.com", customer_phone: "+639171234567", total: "1250.50", currency: "PHP", financial_status: "pending", created_at: new Date().toISOString(), shop: "your-shop.myshopify.com", item_count: 2, items: "2 x Tote bag [TOTE-BLU]", line_items: [{ title: "Tote bag", variant_title: "", quantity: 2, price: "625.25", sku: "TOTE-BLU" }] }, null, 2);
-  if (trigger.type === "booking_event") return JSON.stringify({ event: trigger.config.events[0] ?? "created", bookingId: "sample-booking-id", reference: "BK-1001", resourceId, resourceName: "Sample room", start: `${tomorrowAtTen()}:00+08:00`, end: `${tomorrowAtTen().slice(0, 10)}T11:00:00+08:00`, minutes: 60, timezone: "Asia/Manila", status: "active", version: 1, mode: "slot" }, null, 2);
-  if (trigger.type === "sheets_row") return JSON.stringify({ spreadsheetId: "sample-sheet", tab: trigger.config.tab, rowNumber: 2, values: ["Ana Reyes", "Ube jam"], cells: { name: "Ana Reyes", item: "Ube jam" } }, null, 2);
-  if (trigger.type === "calendar_event") return JSON.stringify({ calendarId: "sample-calendar", event: trigger.config.on, eventId: "sample-event", title: "Ana Reyes, haircut", description: "", location: "Main branch", start: `${tomorrowAtTen()}:00+08:00`, end: `${tomorrowAtTen().slice(0, 10)}T11:00:00+08:00`, link: "" }, null, 2);
+function samplePayload(trigger: Trigger, resourceId = "a resource id from the Resources page", variant = 0): string {
+  const person = variant % 2 === 1 ? { name: "Marco Santos", email: "marco@example.com", phone: "+639189876543" } : { name: "Ana Reyes", email: "ana@example.com", phone: "+639171234567" };
+  if (trigger.type === "email") return JSON.stringify({ from: person.email, replyTo: person.email, to: ["inquiries@example.com"], subject: "Website inquiry", text: "I would like a quote.", messageId: `sample-inquiry-${variant}@example.com`, receivedAt: new Date().toISOString() }, null, 2);
+  if (trigger.type === "meta_dm") return JSON.stringify({ channel: trigger.config.channel === "instagram" ? "instagram" : "messenger", senderId: "1234567890", messageId: `m_sample_${variant + 1}`, text: "Here is my GCash receipt.", timestamp: new Date().toISOString(), image: [] }, null, 2);
+  if (trigger.type === "whatsapp_message") return JSON.stringify({ channel: "whatsapp", senderId: person.phone.replace("+", ""), senderName: person.name, messageId: `wamid.sample_${variant + 1}`, text: "Here is my GCash receipt.", timestamp: new Date().toISOString(), image: [] }, null, 2);
+  if (trigger.type === "telegram_message") return JSON.stringify({ chatId: "123456789", chatType: "private", fromId: "123456789", fromName: person.name, username: person.name.toLowerCase().replace(/\s+/g, ""), messageId: 42 + variant, updateId: 1001 + variant, date: "2026-11-23T09:15:00.000Z", text: "What's on my schedule today?", fileRefused: false, conversation: { id: "sample", channel: "telegram", turn: 1, fields: {}, history: "user: What's on my schedule today?" } }, null, 2);
+  if (trigger.type === "shopify_order") return JSON.stringify({ order_id: "820982911946154508", order_number: `#100${variant + 1}`, customer_name: person.name, customer_email: person.email, customer_phone: person.phone, total: "1250.50", currency: "PHP", financial_status: "pending", created_at: new Date().toISOString(), shop: "your-shop.myshopify.com", item_count: 2, items: "2 x Tote bag [TOTE-BLU]", line_items: [{ title: "Tote bag", variant_title: "", quantity: 2, price: "625.25", sku: "TOTE-BLU" }] }, null, 2);
+  if (trigger.type === "booking_event") return JSON.stringify({ event: trigger.config.events[0] ?? "created", bookingId: "sample-booking-id", reference: `BK-100${variant + 1}`, resourceId, resourceName: "Sample room", start: `${tomorrowAtTen()}:00+08:00`, end: `${tomorrowAtTen().slice(0, 10)}T11:00:00+08:00`, minutes: 60, timezone: "Asia/Manila", status: "active", version: 1, mode: "slot" }, null, 2);
+  if (trigger.type === "sheets_row") return JSON.stringify({ spreadsheetId: "sample-sheet", tab: trigger.config.tab, rowNumber: 2 + variant, values: [person.name, "Ube jam"], cells: { name: person.name, item: "Ube jam" } }, null, 2);
+  if (trigger.type === "calendar_event") return JSON.stringify({ calendarId: "sample-calendar", event: trigger.config.on, eventId: "sample-event", title: `${person.name}, haircut`, description: "", location: "Main branch", start: `${tomorrowAtTen()}:00+08:00`, end: `${tomorrowAtTen().slice(0, 10)}T11:00:00+08:00`, link: "" }, null, 2);
   if (trigger.type === "drive_file") return JSON.stringify({ folderId: "sample-folder", fileId: "sample-file", name: "receipt.pdf", mimeType: "application/pdf", size: 120000, createdTime: new Date().toISOString(), link: "", file: [] }, null, 2);
-  if (trigger.type === "gmail_message") return JSON.stringify({ from: "ana@example.com", replyTo: "ana@example.com", to: ["inquiries@example.com"], subject: "Order inquiry", text: "Hello, I would like a quote.", messageId: "<sample-gmail@example.com>", receivedAt: new Date().toISOString(), gmailMessageId: "sample-gmail-id", threadId: "sample-thread-id", labelIds: [trigger.config.label ?? "INBOX"] }, null, 2);
-  if (trigger.type === "outlook_message") return JSON.stringify({ from: "ana@example.com", replyTo: "ana@example.com", to: ["inquiries@example.com"], subject: "Order inquiry", text: "Hello, I would like a quote.", messageId: "<sample-outlook@example.com>", receivedAt: new Date().toISOString(), outlookMessageId: "sample-outlook-id", folder: trigger.config.folder ?? "Inbox" }, null, 2);
-  if (trigger.type === "airtable_record") return JSON.stringify({ baseId: "appSampleBase", tableId: "tblSampleTable", event: trigger.config.on, recordId: "recSampleRecord01", createdTime: new Date().toISOString(), fields: { Name: "Ana Reyes", Status: "Pending" }, cells: { name: "Ana Reyes", status: "Pending" }, ...(trigger.config.on === "status_changed" ? { statusField: trigger.config.statusField ?? "Status", status: "Approved", previousStatus: "Pending" } : {}) }, null, 2);
-  if (trigger.type === "notion_page") return JSON.stringify({ databaseId: "sample-database", event: trigger.config.on, pageId: "sample-page", title: "Ana Reyes order", url: "https://www.notion.so/sample-page", createdTime: new Date().toISOString(), lastEditedTime: new Date().toISOString(), fields: { Name: "Ana Reyes order", Status: "Pending" }, cells: { name: "Ana Reyes order", status: "Pending" }, ...(trigger.config.on === "status_changed" ? { statusProperty: trigger.config.statusProperty ?? "Status", status: "Done", previousStatus: "Pending" } : {}) }, null, 2);
-  if (trigger.type === "trello_card") return JSON.stringify({ listId: "sample-list", listName: "To do", boardId: "sample-board", event: trigger.config.on, cardId: "sample-card", name: "Prepare order 1001", desc: "2 x Ube jam", url: "https://trello.com/c/sample", shortUrl: "https://trello.com/c/sample", ...(trigger.config.on === "moved_to_list" ? { previousListId: "sample-prev-list", previousListName: "Inbox" } : {}) }, null, 2);
-  if (trigger.type === "payment_event") return JSON.stringify({ event: trigger.config.events[0] ?? "confirmed", dueId: "sample-due-id", reference: "ORD-1001", kind: "deposit", status: trigger.config.events[0] ?? "confirmed", amountCentavos: 35000, amountPesos: "350.00" }, null, 2);
+  if (trigger.type === "gmail_message") return JSON.stringify({ from: person.email, replyTo: person.email, to: ["inquiries@example.com"], subject: "Order inquiry", text: "Hello, I would like a quote.", messageId: `<sample-gmail-${variant}@example.com>`, receivedAt: new Date().toISOString(), gmailMessageId: "sample-gmail-id", threadId: "sample-thread-id", labelIds: [trigger.config.label ?? "INBOX"] }, null, 2);
+  if (trigger.type === "outlook_message") return JSON.stringify({ from: person.email, replyTo: person.email, to: ["inquiries@example.com"], subject: "Order inquiry", text: "Hello, I would like a quote.", messageId: `<sample-outlook-${variant}@example.com>`, receivedAt: new Date().toISOString(), outlookMessageId: "sample-outlook-id", folder: trigger.config.folder ?? "Inbox" }, null, 2);
+  if (trigger.type === "airtable_record") return JSON.stringify({ baseId: "appSampleBase", tableId: "tblSampleTable", event: trigger.config.on, recordId: "recSampleRecord01", createdTime: new Date().toISOString(), fields: { Name: person.name, Status: "Pending" }, cells: { name: person.name, status: "Pending" }, ...(trigger.config.on === "status_changed" ? { statusField: trigger.config.statusField ?? "Status", status: "Approved", previousStatus: "Pending" } : {}) }, null, 2);
+  if (trigger.type === "notion_page") return JSON.stringify({ databaseId: "sample-database", event: trigger.config.on, pageId: "sample-page", title: `${person.name} order`, url: "https://www.notion.so/sample-page", createdTime: new Date().toISOString(), lastEditedTime: new Date().toISOString(), fields: { Name: `${person.name} order`, Status: "Pending" }, cells: { name: `${person.name} order`, status: "Pending" }, ...(trigger.config.on === "status_changed" ? { statusProperty: trigger.config.statusProperty ?? "Status", status: "Done", previousStatus: "Pending" } : {}) }, null, 2);
+  if (trigger.type === "trello_card") return JSON.stringify({ listId: "sample-list", listName: "To do", boardId: "sample-board", event: trigger.config.on, cardId: "sample-card", name: `Prepare order 100${variant + 1}`, desc: "2 x Ube jam", url: "https://trello.com/c/sample", shortUrl: "https://trello.com/c/sample", ...(trigger.config.on === "moved_to_list" ? { previousListId: "sample-prev-list", previousListName: "Inbox" } : {}) }, null, 2);
+  if (trigger.type === "payment_event") return JSON.stringify({ event: trigger.config.events[0] ?? "confirmed", dueId: "sample-due-id", reference: `ORD-100${variant + 1}`, kind: "deposit", status: trigger.config.events[0] ?? "confirmed", amountCentavos: 35000, amountPesos: "350.00" }, null, 2);
   if (trigger.type === "page_changed") {
     return trigger.config.mode === "feed"
-      ? JSON.stringify({ url: trigger.config.url, feedTitle: "Shop updates", itemId: "https://example.com/posts/1", title: "Sample update", link: "https://example.com/posts/1", summary: "Summary text", published: "2026-01-15T09:00:00Z", author: "Ana", checkedAt: "2026-01-15T09:05:00Z" }, null, 2)
+      ? JSON.stringify({ url: trigger.config.url, feedTitle: "Shop updates", itemId: "https://example.com/posts/1", title: "Sample update", link: "https://example.com/posts/1", summary: "Summary text", published: "2026-01-15T09:00:00Z", author: person.name, checkedAt: "2026-01-15T09:05:00Z" }, null, 2)
       : JSON.stringify({ url: trigger.config.url, title: "Sample page", text: "Current page text", value: "PHP 55.00", previous: "PHP 52.00", hash: "abc123", previousHash: "def456", checkedAt: "2026-01-15T09:05:00Z" }, null, 2);
   }
   if (trigger.type === "slack_message") return JSON.stringify({ eventId: "Ev012345", teamId: "T012345", channelId: trigger.config.channelId ?? "C012345", userId: "U012345", text: "Hello team", ts: "1730000000.000100", threadTs: null, receivedAt: "2026-01-15T09:00:00Z" }, null, 2);
-  if (trigger.type === "teams_message") return JSON.stringify({ messageId: "msg-1001", channelId: "19:general", channelName: "General", teamId: "team-1", senderId: "user-1", senderName: "Ana", text: "<at>kymavo</at> Hello team", cleanText: "Hello team", timestamp: "2026-01-15T09:00:00Z" }, null, 2);
+  if (trigger.type === "teams_message") return JSON.stringify({ messageId: "msg-1001", channelId: "19:general", channelName: "General", teamId: "team-1", senderId: "user-1", senderName: person.name, text: "<at>kymavo</at> Hello team", cleanText: "Hello team", timestamp: "2026-01-15T09:00:00Z" }, null, 2);
   if (trigger.type === "discord_message") return JSON.stringify({ interactionId: "1234567890", channelId: trigger.config.channelId ?? "987654321", guildId: "111222333", userId: "444555666", username: "ana", commandName: trigger.config.commandName ?? "status", text: "Hello from Discord", options: {}, receivedAt: "2026-01-15T09:00:00Z" }, null, 2);
   const fields = trigger.type === "form" ? trigger.config.fields : trigger.type === "sub_workflow" ? (trigger.config.fields ?? []) : null;
   if (!fields || fields.length === 0) return "{}";
@@ -96,16 +121,18 @@ function samplePayload(trigger: Trigger, resourceId = "a resource id from the Re
     fields.filter((f) => f.type !== "file").map((f) => [
       f.name,
       f.type === "number"
-        ? 1
+        ? 1 + variant
         : f.type === "email"
-          ? "ana@example.com"
+          ? person.email
           : f.type === "datetime"
             ? tomorrowAtTen()
             : f.type === "resource"
               ? resourceId
               : /(phone|mobile|whatsapp)/i.test(`${f.name} ${f.label}`)
-                ? "+639171234567"
-                : `Sample ${f.label.toLowerCase()}`,
+                ? person.phone
+                : /(name)/i.test(`${f.name} ${f.label}`)
+                  ? person.name
+                  : `Sample ${f.label.toLowerCase()}`,
     ]),
   );
   return JSON.stringify(sample, null, 2);
@@ -176,6 +203,15 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   const [sample, setSample] = useState<SampleResult | null>(null);
   const { run: sampleRun } = useRun(sample?.runId ?? null);
   const [showExplain, setShowExplain] = useState(false);
+  const [showTestRun, setShowTestRun] = useState(false);
+  const [showAskAi, setShowAskAi] = useState(false);
+  const [showRename, setShowRename] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [testMode, setTestMode] = useState<"mock" | "ai" | "live">("mock");
+  const [testChoices, setTestChoices] = useState<Record<string, string>>({});
+  const [fromRef, setFromRef] = useState<string | null>(null);
+  const [sampleVariant, setSampleVariant] = useState(0);
   const [showShare, setShowShare] = useState(false);
   const [showTurnOn, setShowTurnOn] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
@@ -203,6 +239,8 @@ export function Editor({ id, from }: { id: string; from?: string }) {
             (x) => {
               if (x.workflowId !== id) return;
               setPayload(JSON.stringify(x.triggerPayload ?? {}, null, 2));
+              setFromRef(x.reference ?? x.id.slice(0, 8));
+              setShowTestRun(true);
             },
             () => setMessage({ kind: "error", text: t("Couldn't load that run's data, so the sample data is the usual example.") }),
           );
@@ -356,7 +394,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
         });
       }
       if (c.type === "select" && c.selected) {
-        setSelected(c.id);
+        select(c.id);
       }
       if (c.type === "remove" && c.id !== "trigger") {
         update(removeStep(draft, c.id));
@@ -394,20 +432,69 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     }
   };
   // liveStep: "Try this step for real" sends that one step and fakes the rest (decision 0110).
-  const testRun = (testMode: "mock" | "ai" | "live" = "mock", liveStep?: string) =>
+  const testRun = (modeArg: "mock" | "ai" | "live" = testMode, liveStep?: string, targetDraft: Draft = draft) =>
     act("Test run", async () => {
+      const chosenOutcomes = Object.fromEntries(
+        targetDraft.steps.flatMap((s) => (testChoices[s.id] && s.id !== liveStep ? [[s.id, JSON.parse(testChoices[s.id]!) as unknown]] : [])),
+      );
       const r = await api<{ id: string; duplicate?: boolean; mode?: string }>("POST", `/workflows/${id}/test-runs`, {
-        definition: draft,
+        definition: targetDraft,
         payload: parsedPayload(),
-        mode: testMode,
-        choices: testMode === "live" || !liveStep ? {} : { [liveStep]: { live: true } },
+        mode: modeArg,
+        choices: modeArg === "live" ? {} : liveStep ? { ...chosenOutcomes, [liveStep]: { live: true } } : chosenOutcomes,
       });
-      setDirty(false);
+      if (targetDraft === draft) setDirty(false);
       setRunId(r.id);
-      setSample({ key: JSON.stringify(draft), runId: r.id });
+      setSample({ key: JSON.stringify(targetDraft), runId: r.id });
       await reload();
       // act() shows a returned string as the result message.
       if (r.duplicate) return t("This event key already ran, so nothing ran now. Showing the earlier {mode} test run; change the event id to test again.", { mode: t({ mock: "mocked", ai: "real AI only", live: "live" }[r.mode ?? "mock"] ?? "mocked") });
+    });
+
+  const addInlineResource = async (name: string) => {
+    const created = await api<{ id: string; active: boolean }>("POST", "/resources", { name });
+    setFirstResource((prev) => prev ?? created.id);
+    setReadinessTick((n) => n + 1);
+    if (draft.trigger.type === "form" || draft.trigger.type === "sub_workflow") {
+      const resourceFields = (draft.trigger.config.fields ?? []).filter((f) => f.type === "resource").map((f) => f.name);
+      if (resourceFields.length > 0) {
+        try {
+          const parsed = JSON.parse(payload) as Record<string, unknown>;
+          for (const field of resourceFields) {
+            const cur = parsed[field];
+            if (!cur || cur === "a resource id from the Resources page") parsed[field] = created.id;
+          }
+          setPayload(JSON.stringify(parsed, null, 2));
+        } catch {
+          setPayload(samplePayload(draft.trigger, created.id, sampleVariant));
+        }
+      }
+    }
+  };
+
+  const renameWorkflow = (nextName: string) =>
+    act("Rename", async () => {
+      const clean = nextName.trim();
+      if (!clean) return;
+      await api("PATCH", `/workflows/${id}`, { name: clean });
+      setShowRename(false);
+      await reload();
+      return t("Renamed to {name}.", { name: clean });
+    });
+
+  const togglePause = (pause: boolean) =>
+    act(pause ? "Pause" : "Resume", async () => {
+      await api("POST", `/workflows/${id}/${pause ? "pause" : "resume"}`);
+      await reload();
+      pushToast({ message: t(pause ? "Paused {name}." : "Resumed {name}.", { name: wf?.name ?? t("Automation") }), tone: pause ? "warn" : "success" });
+    });
+
+  const deleteWorkflow = () =>
+    act("Delete", async () => {
+      await api("DELETE", `/workflows/${id}`);
+      setShowDeleteConfirm(false);
+      pushToast({ message: t("Deleted {name}.", { name: wf?.name ?? t("Automation") }), tone: "info" });
+      location.hash = "#/";
     });
 
   if (!wf || !catalog) return <main className="page a7-loading">{message ? <p role="alert">{message.text}</p> : <p>{t("Loading…")}</p>}</main>;
@@ -439,6 +526,22 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   const select = (next: string | null) => {
     setSelected(next);
     setNoteOpen(false);
+    if (next) {
+      setShowTestRun(false);
+      setShowExplain(false);
+    }
+  };
+  const openTestRun = () => {
+    setSelected(null);
+    setNoteOpen(false);
+    setShowExplain(false);
+    setShowTestRun(true);
+  };
+  const openExplain = () => {
+    setSelected(null);
+    setNoteOpen(false);
+    setShowTestRun(false);
+    setShowExplain(true);
   };
   const editStep = (config: unknown) => {
     let nextConfig = config;
@@ -560,7 +663,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     setNote(t("Connect cancelled."));
   };
   const testStep = (stepId: string) => {
-    select(null);
+    openTestRun();
     void testRun("mock").then(() => {
       showRun();
       setTestFocus(stepId);
@@ -573,19 +676,29 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     const s = draft.steps.find((x) => x.id === nodeId);
     if (s) select(nodeId);
     const items: MenuItem[] = [
-      { label: t("Test this step"), run: () => testStep(nodeId) },
-      { label: t(s ? "Add a step after this one" : "Add a step at the start"), run: () => setMenu({ ...(s && { after: nodeId }), at }) },
+      { label: t("Test this step"), icon: "play", run: () => testStep(nodeId) },
+      { label: t(s ? "Add a step after this one" : "Add a step at the start"), icon: "add", run: () => setMenu({ ...(s && { after: nodeId }), at }) },
     ];
     if (s) {
-      if (canMove(draft, s.id, "up")) items.push({ label: t("Move up"), run: () => move(s.id, "up") });
-      if (canMove(draft, s.id, "down")) items.push({ label: t("Move down"), run: () => move(s.id, "down") });
-      items.push({ label: t("Duplicate"), keys: "Ctrl+D", run: () => duplicate(s.id) });
-      if (copyable(s)) items.push({ label: t("Copy"), keys: "Ctrl+C", run: () => copyStep(s) });
-      items.push({ label: t("Connect to"), run: () => startConnect(s) });
-      if (!stepBranches(s)) items.push({ label: t(s.disabled ? "Enable" : "Disable"), run: () => turnOff(s.id, !s.disabled) });
+      if (canMove(draft, s.id, "up")) items.push({ label: t("Move up"), icon: "up", run: () => move(s.id, "up") });
+      if (canMove(draft, s.id, "down")) items.push({ label: t("Move down"), icon: "down", run: () => move(s.id, "down") });
+      items.push({ label: t("Duplicate"), icon: "duplicate", keys: "Ctrl+D", run: () => duplicate(s.id) });
+      if (copyable(s)) items.push({ label: t("Copy step"), icon: "copy", keys: "Ctrl+C", run: () => copyStep(s) });
+      items.push({ label: t("Connect to"), icon: "connect", run: () => startConnect(s) });
+      if (!stepBranches(s)) {
+        items.push({
+          label: t(s.disabled ? "Turn on this step" : "Turn off this step"),
+          subtitle: s.disabled ? undefined : t("Runs skip it until you turn it on"),
+          icon: s.disabled ? "enable" : "disable",
+          run: () => turnOff(s.id, !s.disabled),
+        });
+      }
       items.push({
-        label: t("Delete"),
+        label: t("Delete step"),
+        icon: "delete",
         keys: "Del",
+        danger: true,
+        dividerBefore: true,
         run: () => {
           update(removeStep(draft, s.id));
           select(null);
@@ -599,9 +712,9 @@ export function Editor({ id, from }: { id: string; from?: string }) {
       label: t("Canvas actions"),
       at,
       items: [
-        ...(clip ? [{ label: t("Paste step"), keys: "Ctrl+V", run: () => void Promise.resolve().then(() => navigator.clipboard.readText()).then(paste, () => paste("")) }] : []),
-        { label: t("Add step here"), run: () => setMenu({ ...where(), at }) },
-        { label: t("Fit view"), run: () => fitRef.current?.() },
+        ...(clip ? [{ label: t("Paste step"), icon: "paste" as const, keys: "Ctrl+V", run: () => void Promise.resolve().then(() => navigator.clipboard.readText()).then(paste, () => paste("")) }] : []),
+        { label: t("Add step here"), icon: "add" as const, run: () => setMenu({ ...where(), at }) },
+        { label: t("Fit view"), icon: "fit" as const, run: () => fitRef.current?.() },
       ],
     });
   keys.current.paste = paste;
@@ -609,6 +722,8 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     if (key === "escape") {
       if (connecting) cancelConnect();
       else if (selected && wide) select(null);
+      else if (showTestRun && wide) setShowTestRun(false);
+      else if (showExplain && wide) closeExplain();
       else return false;
       return true;
     }
@@ -632,7 +747,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     </div>
   ) : (
     <div className="a7-actions" role="group" aria-label={t("Automation actions")}>
-      {/* Explain, Share and Save sit in the ⋯ menu, as in the Doop editor frames; Test run and Publish stay one click away. */}
+      {/* O1: Explain, Share, Versions, Save, Rename, Pause, Delete sit in the ⋯ menu; Test run and Publish stay one click away. */}
       <button
         type="button"
         className="a7-icon-btn"
@@ -640,27 +755,80 @@ export function Editor({ id, from }: { id: string; from?: string }) {
         aria-haspopup="menu"
         onClick={(e) => {
           const empty = draft.steps.length === 0;
+          const items: MenuItem[] = [
+            ...(empty ? [] : [{ label: t("Explain this flow"), subtitle: t("Plain words"), icon: "explain" as const, run: openExplain }]),
+            ...(shareable(draft.trigger.type)
+              ? [
+                  {
+                    label: t("Share"),
+                    subtitle: t(draft.trigger.type === "form" ? "Form link, website code, AI apps" : "Webhook URL and curl example"),
+                    icon: "share" as const,
+                    run: () => void reload().then(() => setShowShare(true), () => setShowShare(true)),
+                  },
+                ]
+              : []),
+            {
+              label: t("Versions"),
+              subtitle: t("Compare saved versions"),
+              icon: "versions" as const,
+              run: () => {
+                location.hash = `#/w/${id}/versions`;
+              },
+            },
+            ...(empty || busy
+              ? []
+              : [
+                  {
+                    label: t("Save now"),
+                    subtitle: t("Save or Publish to keep your changes"),
+                    icon: "save" as const,
+                    keys: "Ctrl S",
+                    dividerBefore: true,
+                    run: () => void save(false),
+                  },
+                ]),
+            {
+              label: t("Rename"),
+              subtitle: t("Change the automation name"),
+              icon: "rename" as const,
+              dividerBefore: empty || busy,
+              run: () => {
+                setRenameValue(wf.name);
+                setShowRename(true);
+              },
+            },
+            ...(wf.live
+              ? [
+                  {
+                    label: t(wf.pausedAt ? "Resume automation" : "Pause automation"),
+                    subtitle: t(wf.pausedAt ? "Start accepting new runs" : "Stop starting new runs"),
+                    icon: (wf.pausedAt ? "resume" : "pause") as MenuIcon,
+                    run: () => void togglePause(!wf.pausedAt),
+                  },
+                ]
+              : []),
+            {
+              label: t("Delete automation"),
+              subtitle: t("Remove this automation and its history"),
+              icon: "delete" as const,
+              danger: true,
+              dividerBefore: true,
+              run: () => setShowDeleteConfirm(true),
+            },
+          ];
           setContext({
             label: t("More actions"),
             at: below(e.currentTarget),
-            items: [
-              ...(empty ? [] : [{ label: t("Explain this flow"), run: () => setShowExplain(true) }]),
-              ...(shareable(draft.trigger.type) ? [{ label: t("Share"), run: () => void reload().then(() => setShowShare(true), () => setShowShare(true)) }] : []),
-              ...(empty || busy ? [] : [{ label: t("Save"), run: () => void save(false) }]),
-            ],
+            items,
           });
         }}
       >
         <Dots />
       </button>
-      {/* The result shows in the panel's overview, so the selected step is closed first. */}
       <button
         type="button"
         className="a7-play"
-        onClick={() => {
-          select(null);
-          void testRun().then(showRun);
-        }}
+        onClick={openTestRun}
         disabled={busy || draft.steps.length === 0}
       >
         <Play />
@@ -847,7 +1015,59 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     </>
   );
 
-  const drawerOpen = Boolean(selected && wide);
+  const liveDraft = wf.live ? (definitionSchema.safeParse(wf.live.definition).data ?? null) : null;
+  const lastProblemRun = liveRuns.find((r) => r.state === "failed" || r.deliveryFailed) ?? null;
+  const rightMode = selected ? "inspector" : showTestRun ? "test" : showExplain ? "explain" : null;
+  const drawerOpen = Boolean(rightMode && wide);
+  const drawerContent =
+    rightMode === "test" ? (
+      <TestRunDrawer
+        draft={draft}
+        liveDraft={liveDraft}
+        liveVersion={wf.live?.version ?? null}
+        apps={apps}
+        readiness={readiness}
+        payload={payload}
+        onPayloadChange={setPayload}
+        onResetSample={(trg) => {
+          const next = sampleVariant + 1;
+          setSampleVariant(next);
+          setFromRef(null);
+          setPayload(samplePayload(trg, firstResource, next));
+        }}
+        fromRun={fromRef}
+        mode={testMode}
+        onModeChange={setTestMode}
+        choices={testChoices}
+        onChoicesChange={setTestChoices}
+        run={shownRun}
+        lastProblemRun={lastProblemRun}
+        test={test}
+        busy={busy}
+        onStartTest={(targetDraft) => void testRun(testMode, undefined, targetDraft)}
+        onAddResource={addInlineResource}
+        onClose={() => setShowTestRun(false)}
+      />
+    ) : rightMode === "explain" ? (
+      <ExplainDrawer
+        draft={draft}
+        chosen={chosen}
+        readiness={readiness}
+        liveVersion={wf.live?.version ?? null}
+        isLive={isLive}
+        onSelectStep={(stepId) => select(stepId)}
+        onAskFollowUp={() => {
+          closeExplain();
+          setShowAskAi(true);
+        }}
+        onClose={closeExplain}
+      />
+    ) : (
+      <>
+        {inspector}
+        {drawerFoot(() => select(null))}
+      </>
+    );
 
   const bottomToolbar = (showZoom: boolean) => (
     <div className="a7-bottom-bar">
@@ -986,39 +1206,118 @@ export function Editor({ id, from }: { id: string; from?: string }) {
             </div>
           ) : (
             <div className="a7-list-wrap">
-              <StepList draft={draft} selected={selected} onSelect={select} onMove={move} chosen={chosen} />
-              {(phone || draft.steps.length === 0 || view === "list") && (
-                <button type="button" className="a7-add" onClick={(e) => setMenu({ ...(tail && { after: tail.id }), at: below(e.currentTarget) })}>
-                  <span aria-hidden="true">+</span> {t("Add a step at the end")}
-                </button>
-              )}
+              <StepListCard
+                draft={draft}
+                selected={selected}
+                onSelect={select}
+                onMove={move}
+                chosen={chosen}
+                onAddAtEnd={(at) => setMenu({ ...(tail && { after: tail.id }), at })}
+              />
               {bottomToolbar(false)}
             </div>
           )}
         </section>
         {drawerOpen && (
           <div className="a7-side">
-            <aside className="a7-panel" id="a7-panel" aria-label={t("Side panel")}>
+            <aside
+              className="a7-panel"
+              id="a7-panel"
+              aria-label={t(rightMode === "test" ? "Test run" : rightMode === "explain" ? "Explain this flow" : "Side panel")}
+            >
               {message && (
                 <p role={message.kind === "error" ? "alert" : "status"} className={`message ${message.kind}`}>
                   {message.text}
                 </p>
               )}
-              {inspector}
-              {drawerFoot(() => select(null))}
+              {drawerContent}
             </aside>
           </div>
         )}
       </div>
-      {!wide && selected && (
-        <Sheet className="a7-drawer-sheet" title={t(selected === "trigger" ? "Edit the trigger" : "Edit step")} onClose={() => select(null)}>
-          {inspector}
-          {drawerFoot((e) => e.currentTarget.closest("dialog")?.close())}
+      {!wide && rightMode && (
+        <Sheet
+          className="a7-drawer-sheet"
+          title={t(
+            rightMode === "test"
+              ? "Test run"
+              : rightMode === "explain"
+                ? "Explain this flow"
+                : selected === "trigger"
+                  ? "Edit the trigger"
+                  : "Edit step",
+          )}
+          onClose={() => {
+            if (rightMode === "test") setShowTestRun(false);
+            else if (rightMode === "explain") closeExplain();
+            else select(null);
+          }}
+        >
+          {rightMode === "test" ? (
+            <TestRunDrawer
+              draft={draft}
+              liveDraft={liveDraft}
+              liveVersion={wf.live?.version ?? null}
+              apps={apps}
+              readiness={readiness}
+              payload={payload}
+              onPayloadChange={setPayload}
+              onResetSample={(trg) => {
+                const next = sampleVariant + 1;
+                setSampleVariant(next);
+                setFromRef(null);
+                setPayload(samplePayload(trg, firstResource, next));
+              }}
+              fromRun={fromRef}
+              mode={testMode}
+              onModeChange={setTestMode}
+              choices={testChoices}
+              onChoicesChange={setTestChoices}
+              run={shownRun}
+              lastProblemRun={lastProblemRun}
+              test={test}
+              busy={busy}
+              onStartTest={(targetDraft) => void testRun(testMode, undefined, targetDraft)}
+              onAddResource={addInlineResource}
+              onClose={() => setShowTestRun(false)}
+            />
+          ) : rightMode === "explain" ? (
+            <ExplainDrawer
+              draft={draft}
+              chosen={chosen}
+              readiness={readiness}
+              liveVersion={wf.live?.version ?? null}
+              isLive={isLive}
+              onSelectStep={(stepId) => select(stepId)}
+              onAskFollowUp={() => {
+                closeExplain();
+                setShowAskAi(true);
+              }}
+              onClose={closeExplain}
+            />
+          ) : (
+            <>
+              {inspector}
+              {drawerFoot((e) => e.currentTarget.closest("dialog")?.close())}
+            </>
+          )}
         </Sheet>
       )}
-      {menu && <AddMenu draft={draft} after={menu.after ? draft.steps.find((s) => s.id === menu.after) : undefined} on={menu.on} at={menu.at} onPick={addFromMenu} onClose={() => setMenu(null)} />}
+      {menu && (
+        <AddStepPopover
+          draft={draft}
+          after={menu.after ? draft.steps.find((s) => s.id === menu.after) : undefined}
+          on={menu.on}
+          at={menu.at}
+          onPick={addFromMenu}
+          onAskAi={() => {
+            setMenu(null);
+            setShowAskAi(true);
+          }}
+          onClose={() => setMenu(null)}
+        />
+      )}
       {context && <ContextMenu label={context.label} at={context.at} items={context.items} onClose={() => setContext(null)} />}
-      {showExplain && <ExplainSheet draft={draft} chosen={chosen} onClose={closeExplain} />}
       {showShare && wf && (
         <ShareSheet
           info={{
@@ -1037,8 +1336,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
               type="button"
               onClick={() => {
                 setShowMoreActions(false);
-                select(null);
-                void testRun().then(showRun);
+                openTestRun();
               }}
               disabled={busy || draft.steps.length === 0}
             >
@@ -1049,11 +1347,11 @@ export function Editor({ id, from }: { id: string; from?: string }) {
               aria-label={t("Explain this flow")}
               onClick={() => {
                 setShowMoreActions(false);
-                setShowExplain(true);
+                openExplain();
               }}
               disabled={draft.steps.length === 0}
             >
-              {t("Explain")}
+              {t("Explain this flow")}
             </button>
             {shareable(draft.trigger.type) && (
               <button
@@ -1066,12 +1364,55 @@ export function Editor({ id, from }: { id: string; from?: string }) {
                 {t("Share")}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                setShowMoreActions(false);
+                location.hash = `#/w/${id}/versions`;
+              }}
+            >
+              {t("Versions")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowMoreActions(false);
+                setRenameValue(wf.name);
+                setShowRename(true);
+              }}
+            >
+              {t("Rename")}
+            </button>
+            {wf.live && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMoreActions(false);
+                  void togglePause(!wf.pausedAt);
+                }}
+              >
+                {t(wf.pausedAt ? "Resume automation" : "Pause automation")}
+              </button>
+            )}
+            <button
+              type="button"
+              className="wk-button danger-quiet"
+              onClick={() => {
+                setShowMoreActions(false);
+                setShowDeleteConfirm(true);
+              }}
+            >
+              {t("Delete automation")}
+            </button>
           </div>
         </Sheet>
       )}
       {showTurnOn && (
         <TurnOnSheet
           draft={draft}
+          liveDraft={liveDraft}
+          liveVersion={wf.live?.version ?? null}
+          latestVersion={wf.latest?.version ?? null}
           apps={apps}
           chosen={chosen}
           test={test}
@@ -1081,6 +1422,56 @@ export function Editor({ id, from }: { id: string; from?: string }) {
             void save(true);
           }}
           onClose={() => setShowTurnOn(false)}
+        />
+      )}
+      {showAskAi && (
+        <Sheet title={t("Ask kymavo")} onClose={() => setShowAskAi(false)}>
+          <div className="a7-ai">
+            <AskAi
+              workflowId={id}
+              draft={draft}
+              onApply={(d) => {
+                update(d);
+                select(null);
+                setPayload(samplePayload(d.trigger, firstResource, sampleVariant));
+                setShowAskAi(false);
+              }}
+            />
+          </div>
+        </Sheet>
+      )}
+      {showRename && (
+        <Sheet title={t("Rename automation")} onClose={() => setShowRename(false)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void renameWorkflow(renameValue);
+            }}
+          >
+            <div className="field">
+              <label htmlFor="rename-workflow">{t("Name")}</label>
+              <input id="rename-workflow" value={renameValue} onChange={(e) => setRenameValue(e.target.value)} maxLength={200} autoFocus />
+            </div>
+            <div className="wk-sheet-actions">
+              <button type="submit" className="wk-button blue" disabled={busy || !renameValue.trim()}>
+                {t("Save")}
+              </button>
+              <button type="button" className="wk-button" onClick={() => setShowRename(false)}>
+                {t("Cancel")}
+              </button>
+            </div>
+          </form>
+        </Sheet>
+      )}
+      {showDeleteConfirm && (
+        <ConfirmSheet
+          title={t("Delete automation")}
+          text={t(wf.live ? "Delete {name}? This stops it and removes its run history. This cannot be undone." : "Delete the draft {name}? This cannot be undone.", { name: wf.name })}
+          confirm={t("Delete automation")}
+          cancel={t("Cancel")}
+          danger
+          onConfirm={() => void deleteWorkflow()}
+          onClose={() => setShowDeleteConfirm(false)}
         />
       )}
     </main>
@@ -1124,115 +1515,29 @@ function StepTest({ step, run, stale, busy, onReal }: { step: Step; run: Run | n
   );
 }
 
-/** The accessible list: every step as a button, in order, with the branch that leads to it. */
-function StepList({ draft, selected, onSelect, onMove, chosen }: { draft: Draft; selected: string | null; onSelect: (id: string) => void; onMove: (id: string, dir: "up" | "down") => void; chosen: ReadonlyMap<string, string> }) {
-  const { t, language } = useLanguage();
-  return (
-    <ol className="a7-list" aria-label={t("Steps")}>
-      <li>
-        <button type="button" aria-pressed={selected === "trigger"} onClick={() => onSelect("trigger")}>
-          <AppMark decorative mark={triggerEntry(draft.trigger.type).mark} name={markText(triggerEntry(draft.trigger.type), language)} size={24} />
-          {t("Trigger: {type}", { type: triggerLabel(draft.trigger.type, language) })}
-        </button>
-      </li>
-      {draft.steps.map((s, i) => {
-        const into = draft.edges.filter((e) => e.to === s.id && e.on);
-        return (
-          <li key={s.id}>
-            <button type="button" aria-pressed={selected === s.id} onClick={() => onSelect(s.id)}>
-              <AppMark decorative mark={stepEntry(s.type).mark} name={markText(stepEntry(s.type), language)} size={24} />
-              <span className="a7-list-kicker">
-                {i + 1} · {stepLabel(s.type, language)}
-              </span>
-              <span className="a7-list-where">{destination(s, { language, trigger: draft.trigger, steps: draft.steps, chosen: chosen.get(s.id) })}</span>
-              <span className="a7-list-id">{s.id}</span>
-              {s.note && <span className="a7-list-note">{s.note}</span>}
-              {into.map((e) => {
-                const fromStep = draft.steps.find((x) => x.id === e.from);
-                return (
-                  <span key={e.from} className="a7-branch" data-branch={e.on}>
-                    {t("{from} on {branch}", { from: fromStep ? stepLabel(fromStep.type, language) : e.from, branch: t(e.on!) })}
-                  </span>
-                );
-              })}
-            </button>
-            <span className="a7-move">
-              {(["up", "down"] as const).map((dir) => (
-                <button key={dir} type="button" data-move={`${s.id}:${dir}`} disabled={!canMove(draft, s.id, dir)} aria-label={t(dir === "up" ? "Move {id} up" : "Move {id} down", { id: s.id })} onClick={() => onMove(s.id, dir)}>
-                  <span aria-hidden="true">{dir === "up" ? "↑" : "↓"}</span>
-                </button>
-              ))}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
+const MENU_ICON_PATHS: Record<MenuIcon, string> = {
+  explain: "M4 6h16M4 12h11M4 18h7",
+  share: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+  versions: "M12 8v4l3 2m6-2a9 9 0 1 1-9-9c2.5 0 4.8 1 6.4 2.6L21 8",
+  save: "M5 3h11l3 3v15H5V3Zm3 0v5h8V3m-8 10h8",
+  rename: "M4 20h4l10.5-10.5a2.1 2.1 0 0 0-4-4L4 16v4Z",
+  pause: "M9 6v12m6-12v12",
+  resume: "M8 5.5v13l10.5-6.5z",
+  delete: "M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13",
+  play: "M8 5.5v13l10.5-6.5z",
+  add: "M12 5v14M5 12h14",
+  up: "M12 19V5m0 0-5 5m5-5 5 5",
+  down: "M12 5v14m0 0-5-5m5 5 5-5",
+  duplicate: "M8 8h11v11H8V8Zm-3 8H4V4h12v1",
+  copy: "M8 8h11v11H8V8Zm-3 8H4V4h12v1",
+  connect: "M7 17 17 7m0 0H9m8 0v8",
+  disable: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM5.6 5.6l12.8 12.8",
+  enable: "M5 12l5 5L20 7",
+  paste: "M9 4h6v3H9V4Zm-3 2h12v14H6V6Z",
+  fit: "M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
+};
 
-/** The searchable add menu: type to narrow the steps, arrow keys move through the results, Enter adds, Escape closes. */
-function AddMenu({ draft, after, on, at, onPick, onClose }: { draft: Draft; after?: Step; on?: string; at?: Point; onPick: (type: AddableType, on?: string) => void; onClose: () => void }) {
-  const { t, language } = useLanguage();
-  const phone = usePhone();
-  const [query, setQuery] = useState("");
-  const [branch, setBranch] = useState("");
-  const branchLabels = after && on === undefined ? stepBranches(after) : undefined;
-  const labels = branchLabels ?? (after && on === undefined && "onError" in after && after.onError === "failed_edge" ? (["failed"] as const) : undefined);
-  const q = query.trim().toLowerCase();
-  const found = ADDABLE.filter((kind) => !q || `${stepLabel(kind, language)} ${stepEntry(kind).description[language]} ${kind}`.toLowerCase().includes(q));
-  const where = after ? t("after {id}", { id: after.id }) : t(draft.steps.length ? "at the start" : "as the first step");
-  const go = (kind: AddableType) => onPick(kind, labels && branch ? branch : undefined);
-  const arrows = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    const items = [...e.currentTarget.querySelectorAll<HTMLElement>("input[type=search], .a7-menu-list button")];
-    const next = items.indexOf(document.activeElement as HTMLElement) + (e.key === "ArrowDown" ? 1 : -1);
-    if (next < 0 || next >= items.length) return;
-    e.preventDefault();
-    items[next]!.focus();
-  };
-  const title = t("Add a step {where}", { where });
-  const body = (
-    <div className="a7-menu" onKeyDown={arrows}>
-      <input type="search" autoFocus aria-label={t("Search steps")} placeholder={t("Search steps")} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && found[0] && go(found[0])} />
-      {labels && (
-        <select aria-label={t("Branch")} value={branch} onChange={(e) => setBranch(e.target.value)}>
-          <option value="">{t(branchLabels ? "next free branch" : "next step (default)")}</option>
-          {labels.map((b) => (
-            <option key={b} value={b}>
-              {t("on {branch}", { branch: t(b) })}
-            </option>
-          ))}
-        </select>
-      )}
-      <ul className="a7-menu-list">
-        {found.map((kind) => (
-          <li key={kind}>
-            <button type="button" data-type={kind} onClick={() => go(kind)}>
-              <AppMark decorative mark={stepEntry(kind).mark} name={markText(stepEntry(kind), language)} size={24} />
-              <span>
-                <strong>{stepLabel(kind, language)}</strong>
-                <small>{stepEntry(kind).description[language]}</small>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {found.length === 0 && <p className="muted">{t("No step matches that.")}</p>}
-    </div>
-  );
-  // A wide screen opens the menu by what opened it (the plus, the dot's drop point, the pointer); a phone gets the bottom sheet.
-  return phone || !at ? (
-    <Sheet title={title} onClose={onClose}>
-      {body}
-    </Sheet>
-  ) : (
-    <Popover title={title} at={at} className="a7-add-menu" onClose={onClose}>
-      {body}
-    </Popover>
-  );
-}
-
-/** The right-click menu, Lucid style: arrow keys, Home and End move, Enter picks, Escape closes and focus goes back where it was. */
+/** The right-click and More actions menu (O1/O2): arrow keys, Home and End move, Enter picks, Escape closes. */
 function ContextMenu({ label, at, items, onClose }: { label: string; at: Point; items: MenuItem[]; onClose: () => void }) {
   const arrows = (e: React.KeyboardEvent<HTMLElement>) => {
     const list = [...e.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")];
@@ -1243,19 +1548,31 @@ function ContextMenu({ label, at, items, onClose }: { label: string; at: Point; 
     list[next]!.focus();
   };
   return (
-    <Popover title={label} hideTitle at={at} className="a7-context" onClose={onClose}>
+    <Popover title={label} hideTitle at={at} className="e5-menu-popover" onClose={onClose}>
       <ul role="menu" aria-label={label} onKeyDown={arrows}>
         {items.map((item) => (
           <li key={item.label} role="none">
+            {item.dividerBefore && <div className="e5-menu-divider" role="separator" />}
             <button
               type="button"
               role="menuitem"
+              className={item.danger ? "is-danger" : undefined}
               onClick={(e) => {
                 e.currentTarget.closest("dialog")?.close();
                 item.run();
               }}
             >
-              <span>{item.label}</span>
+              {item.icon && (
+                <span className="e5-menu-icon" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={MENU_ICON_PATHS[item.icon]} />
+                  </svg>
+                </span>
+              )}
+              <span className="e5-menu-copy">
+                <span className="e5-menu-label">{item.label}</span>
+                {item.subtitle && <span className="e5-menu-sub">{item.subtitle}</span>}
+              </span>
               {item.keys && <kbd>{item.keys}</kbd>}
             </button>
           </li>
