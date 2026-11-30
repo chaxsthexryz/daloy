@@ -8,7 +8,42 @@ import "./activity.css";
 import { startedAt } from "./lib/activity";
 import { canRollbackVersion, describeChange, jsonDiff, type Change } from "./lib/diff";
 import type { Draft } from "./lib/graph";
+import { motion, useReducedMotion } from "motion/react";
 import { ShimmerText, SpringReveal } from "./motion-brew";
+
+/** Clock icon adapted from Motion Brew EventCard whose hands sweep to the version timestamp on mount. */
+function VersionClockGlyph({ iso, still }: { iso: string; still: boolean }) {
+  const d = new Date(iso);
+  const h = Number.isNaN(d.getTime()) ? 9 : d.getHours();
+  const m = Number.isNaN(d.getTime()) ? 0 : d.getMinutes();
+  const hourAngle = ((h % 12) + m / 60) * 30;
+  const minuteAngle = m * 6;
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <motion.line
+        x1="12"
+        y1="12"
+        x2="12"
+        y2="7.5"
+        initial={still ? { rotate: hourAngle } : { rotate: 0 }}
+        animate={{ rotate: hourAngle }}
+        transition={still ? { duration: 0 } : { duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+        style={{ transformOrigin: "12px 12px" }}
+      />
+      <motion.line
+        x1="12"
+        y1="12"
+        x2="12"
+        y2="5.5"
+        initial={still ? { rotate: minuteAngle } : { rotate: 0 }}
+        animate={{ rotate: still ? minuteAngle : minuteAngle + 360 }}
+        transition={still ? { duration: 0 } : { duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
+        style={{ transformOrigin: "12px 12px" }}
+      />
+    </svg>
+  );
+}
 
 type Opened = Omit<Workflow, "live"> & { live: Version | null };
 
@@ -51,6 +86,7 @@ function ChangeLine({ c, before, after }: { c: Change; before: unknown; after: u
  */
 export function VersionsPage({ workflowId }: { workflowId: string }) {
   const { t, language } = useLanguage();
+  const still = !!useReducedMotion();
   const wide = useWideDrawer();
   const [wf, setWf] = useState<Opened | null>(null);
   const [list, setList] = useState<VersionSummary[] | null>(null);
@@ -176,6 +212,9 @@ export function VersionsPage({ workflowId }: { workflowId: string }) {
                 setClosed(false);
               }}
             >
+              <span className={`act-ver-glyph${badge.key === "live" ? " done" : ""}`} aria-hidden="true">
+                <VersionClockGlyph iso={v.createdAt} still={still} />
+              </span>
               <span className="act-ver-main">
                 <span className="act-ver-top">
                   <span className="act-ver-title">{t("Version {version}", { version: v.version })}</span>
@@ -243,7 +282,15 @@ export function VersionsPage({ workflowId }: { workflowId: string }) {
                         aria-expanded={draftsOpen}
                         onClick={() => setDraftsToggle(!draftsOpen)}
                       >
-                        <span aria-hidden="true">{draftsOpen ? "−" : "+"}</span>
+                        <span className="mb-acc-plus act-drafts-plus" data-open={draftsOpen ? "true" : "false"} aria-hidden="true">
+                          <span className="mb-acc-bar-h" />
+                          <motion.span
+                            className="mb-acc-bar-v"
+                            initial={false}
+                            animate={draftsOpen ? { rotate: 90, scaleY: 0 } : { rotate: 0, scaleY: 1 }}
+                            transition={still ? { duration: 0 } : { duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                          />
+                        </span>
                         <span>
                           {drafts.length === 1
                             ? t("1 draft that was never published")

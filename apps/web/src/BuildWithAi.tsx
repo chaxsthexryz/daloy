@@ -286,7 +286,7 @@ export function BuildWithAiPage({ email, admin = false, embedded = false }: { em
       dispatch({ type: "reset" });
       setView("describe");
     }
-    pushToast({ message: t("Conversation removed."), tone: "info" });
+    pushToast({ message: t("Conversation removed."), tone: "error" });
   }
 
   async function useSuggestedTemplate(slug: string, fallbackName: string) {

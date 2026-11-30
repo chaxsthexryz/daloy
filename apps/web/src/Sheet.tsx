@@ -1,3 +1,4 @@
+import "./workspace.css";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "./Language";
 import { HoldToConfirm } from "./motion-brew";

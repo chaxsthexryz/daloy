@@ -23,8 +23,8 @@
 .a7-editor :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .a7-editor button { min-height: 36px; padding: 0 14px; border-radius: 8px; border-color: var(--border); color: var(--text); font-size: 13px; font-weight: 600; transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
 .a7-editor button:hover:not(:disabled) { background: var(--sunken); color: var(--text); }
-.a7-editor button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.a7-editor button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
+.a7-editor button.primary { background: var(--btn-primary, #0b66ff); border-color: var(--btn-primary, #0b66ff); color: var(--btn-primary-fg, #ffffff); }
+.a7-editor button.primary:hover:not(:disabled) { background: var(--btn-primary-hover, #0052d9); border-color: var(--btn-primary-hover, #0052d9); color: var(--btn-primary-fg, #ffffff); }
 .a7-editor button:disabled, .a7-editor button.primary:disabled { background: var(--disabled-bg, var(--sunken)); border-color: var(--disabled-border, var(--border-soft)); color: var(--disabled-fg, var(--muted)); opacity: 1; cursor: not-allowed; }
 .a7-editor :is(input, select) { min-height: 38px; border-radius: 8px; border-color: var(--border); font-size: 13px; }
 .a7-editor textarea { border-radius: 8px; border-color: var(--border); font-size: 13px; }
@@ -360,7 +360,8 @@
 /* Drawer (Doop editor frames 12 to 16): an icon header, the step's settings as one list card, and a footer pinned to the bottom. */
 .a7-editor .a7-icon-btn { display: grid; place-items: center; flex: none; width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--muted); }
 .a7-editor .a7-icon-btn:hover:not(:disabled) { background: var(--sunken); color: var(--text); }
-.a7-editor .a7-actions .a7-icon-btn { width: 36px; height: 36px; }
+.a7-editor .a7-actions .a7-icon-btn { width: 36px; min-width: 36px; height: 36px; min-height: 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted); }
+.a7-editor .a7-actions .a7-icon-btn:hover:not(:disabled) { background: var(--sunken); border-color: var(--border); color: var(--text); }
 .a7-editor :is(.a7-play, .a7-sm) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .a7-editor .a7-sm { align-self: flex-start; min-height: 30px; padding: 0 11px; border-radius: 7px; background: var(--surface); font-weight: 500; }
 .a7-drawer-head { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border-soft); }

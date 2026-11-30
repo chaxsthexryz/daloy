@@ -335,13 +335,13 @@
   padding: 0;
   border: 0;
   border-radius: 8px;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--btn-primary, #0b66ff);
+  color: var(--btn-primary-fg, #ffffff);
 }
 
 .a7-editor .a7-ai-send:hover:not(:disabled) {
-  background: var(--accent-hover);
-  color: var(--on-accent);
+  background: var(--btn-primary-hover, #0052d9);
+  color: var(--btn-primary-fg, #ffffff);
 }
 
 .a7-editor .a7-ai-send:disabled {

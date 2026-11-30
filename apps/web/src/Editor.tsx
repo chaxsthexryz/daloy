@@ -540,7 +540,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     act("Delete", async () => {
       await api("DELETE", `/workflows/${id}`);
       setShowDeleteConfirm(false);
-      pushToast({ message: t("Deleted {name}.", { name: wf?.name ?? t("Automation") }), tone: "info" });
+      pushToast({ message: t("Deleted {name}.", { name: wf?.name ?? t("Automation") }), tone: "error" });
       location.hash = "#/";
     });
 

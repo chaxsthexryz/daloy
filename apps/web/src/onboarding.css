@@ -186,7 +186,7 @@
   height: 44px;
   border: 0;
   border-radius: 10px;
-  background: #0f131a;
+  background: #0b66ff;
   color: #ffffff;
   font-family: inherit;
   font-size: 14px;
@@ -196,7 +196,7 @@
 }
 
 .ob-split button.ob-cta:hover:not(:disabled) {
-  background: #27272a;
+  background: #0052d9;
   color: #ffffff;
 }
 
@@ -413,7 +413,7 @@
   padding: 0 14px;
   border: 0;
   border-radius: 8px;
-  background: #0f131a;
+  background: #0b66ff;
   color: #ffffff;
   font-family: inherit;
   font-size: var(--text-xs, 13px);
@@ -423,7 +423,7 @@
 }
 
 .ob-split button.ob-tpl-btn:hover:not(:disabled) {
-  background: #27272a;
+  background: #0052d9;
   color: #ffffff;
 }
 

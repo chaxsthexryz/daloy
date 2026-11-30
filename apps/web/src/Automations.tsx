@@ -160,7 +160,7 @@ export function Automations({ user }: { user: User }) {
       load();
       pushToast({
         message: t(w.live ? "Deleted {name}." : "Deleted draft {name}.", { name: w.name }),
-        tone: "info",
+        tone: "error",
       });
     } catch (e) {
       setError((e as Error).message);

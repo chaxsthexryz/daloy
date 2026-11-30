@@ -215,11 +215,16 @@
   min-height: 36px;
   padding: 0 13px;
   border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--a-red) 45%, var(--a-field));
-  background: var(--a-bg);
-  color: var(--a-red);
+  border: 1px solid #dc2626;
+  background: #dc2626;
+  color: #ffffff;
   font-weight: 600;
   cursor: pointer;
+}
+.cv-danger-btn:hover:not(:disabled) {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
 }
 .cv-danger-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .cv-back { display: none; margin-bottom: 10px; }

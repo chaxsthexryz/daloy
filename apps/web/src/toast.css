@@ -46,7 +46,7 @@
   display: grid;
   place-items: center;
   color: #ffffff;
-  background: var(--accent);
+  background: #2563eb;
 }
 
 .rare-toast-tile[data-tone="success"] {
@@ -54,8 +54,8 @@
 }
 
 .rare-toast-tile[data-tone="warn"] {
-  background: #eab308;
-  color: #0f131a;
+  background: #ea580c;
+  color: #ffffff;
 }
 
 .rare-toast-tile[data-tone="error"] {
@@ -129,7 +129,7 @@
   right: 0;
   bottom: 0;
   height: 2.5px;
-  background: var(--accent);
+  background: #2563eb;
   transform-origin: left center;
 }
 
@@ -138,7 +138,7 @@
 }
 
 .rare-toast[data-tone="warn"] .rare-toast-bar {
-  background: #eab308;
+  background: #ea580c;
 }
 
 .rare-toast[data-tone="error"] .rare-toast-bar {

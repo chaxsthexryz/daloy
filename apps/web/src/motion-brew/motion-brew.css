@@ -172,9 +172,9 @@
   min-height: 40px;
   padding: 0 16px;
   border-radius: 9px;
-  border: 1px solid color-mix(in srgb, var(--danger, #c92a2a) 45%, var(--border, #d1d5df));
-  background: var(--surface, #ffffff);
-  color: var(--danger, #c92a2a);
+  border: 1px solid #dc2626;
+  background: #dc2626;
+  color: #ffffff;
   font-family: inherit;
   font-size: var(--text-xs, 13px);
   font-weight: 600;
@@ -188,8 +188,9 @@
 }
 
 .mb-hold-btn:hover:not(:disabled) {
-  border-color: var(--danger, #c92a2a);
-  background: var(--bad-bg, #fff1f1);
+  border-color: #b91c1c;
+  background: #b91c1c;
+  color: #ffffff;
 }
 
 .mb-hold-btn:focus-visible {
@@ -203,8 +204,8 @@
 }
 
 .mb-hold-btn.is-confirmed {
-  background: var(--danger, #c92a2a);
-  border-color: var(--danger, #c92a2a);
+  background: #7f1d1d;
+  border-color: #7f1d1d;
   color: #ffffff;
 }
 
@@ -212,14 +213,28 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--danger, #c92a2a);
+  background: #991b1b;
   transform-origin: left center;
 }
 
-:root[data-theme="dark"] .mb-hold-btn.is-confirmed,
-:root[data-theme="dark"] .mb-hold-fill {
+:root[data-theme="dark"] .mb-hold-btn {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .mb-hold-btn:hover:not(:disabled) {
   background: #b91c1c;
   border-color: #b91c1c;
+}
+
+:root[data-theme="dark"] .mb-hold-fill {
+  background: #991b1b;
+}
+
+:root[data-theme="dark"] .mb-hold-btn.is-confirmed {
+  background: #7f1d1d;
+  border-color: #7f1d1d;
 }
 
 .mb-hold-sizer {

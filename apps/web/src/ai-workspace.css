@@ -124,15 +124,15 @@
 .page.creation-chat button:active:not(:disabled) { transform: scale(0.985); }
 .page.creation-chat button.primary,
 .page.creation-chat .primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent, #ffffff);
+  background: var(--btn-primary, #0b66ff);
+  border-color: var(--btn-primary, #0b66ff);
+  color: var(--btn-primary-fg, #ffffff);
   font-weight: 600;
 }
 .page.creation-chat button.primary:hover:not(:disabled),
 .page.creation-chat .primary:hover:not(:disabled) {
-  background: var(--accent-hover, #27272a);
-  border-color: var(--accent-hover, #27272a);
+  background: var(--btn-primary-hover, #0052d9);
+  border-color: var(--btn-primary-hover, #0052d9);
 }
 .page.creation-chat button:disabled,
 .page.creation-chat button.primary:disabled {
