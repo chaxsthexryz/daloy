@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StepRun } from "../api";
-import { outputPaths, previewValue, sampleOutputs, parseSample, spliceAt, variableGroups } from "./variables";
+import { outputPaths, parseSample, parseTemplateParts, previewValue, resolveTemplatePreview, sampleOutputs, spliceAt, variableGroups } from "./variables";
 import { upstreamIds } from "./editor";
 import type { Draft } from "./graph";
 
@@ -145,5 +145,73 @@ describe("parseSample", () => {
     expect(parseSample("{}")).toBeUndefined();
     expect(parseSample("not json")).toBeUndefined();
     expect(parseSample("5")).toBeUndefined();
+  });
+});
+
+describe("parseTemplateParts", () => {
+  const attempt = (stepId: string, output: unknown): StepRun => ({ id: stepId, stepId, attempt: 1, state: "succeeded", output, input: null, error: null, branch: null, inputTokens: null, outputTokens: null, outcome: null, resolvedBy: null, resolvedAt: null, createdAt: "", finishedAt: null });
+
+  it("splits text and {{...}} tokens while preserving raw refs and matching trigger field labels", () => {
+    const triggerFields = [
+      { name: "name", label: "Name" },
+      { name: "email", label: "Email address" },
+      { name: "service", label: "Service" },
+    ];
+    expect(parseTemplateParts("", { triggerFields })).toEqual([]);
+    expect(parseTemplateParts("Plain text", { triggerFields })).toEqual([{ kind: "text", text: "Plain text" }]);
+    expect(parseTemplateParts("Unclosed {{trigger.name", { triggerFields })).toEqual([{ kind: "text", text: "Unclosed {{trigger.name" }]);
+    expect(parseTemplateParts("Hi {{trigger.name}}, your {{trigger.service}} receipt goes to {{trigger.email}}.", { triggerFields })).toEqual([
+      { kind: "text", text: "Hi " },
+      { kind: "token", ref: "{{trigger.name}}", label: "Name" },
+      { kind: "text", text: ", your " },
+      { kind: "token", ref: "{{trigger.service}}", label: "Service" },
+      { kind: "text", text: " receipt goes to " },
+      { kind: "token", ref: "{{trigger.email}}", label: "Email address" },
+      { kind: "text", text: "." },
+    ]);
+  });
+
+  it("handles adjacent tokens, whitespace inside braces, step outputs, and secrets", () => {
+    const groups = variableGroups(
+      ["{{trigger.name}}", "{{steps.read.output.amount}}", "{{steps.save.output}}"],
+      [attempt("read", { amount: "250.00" })],
+      { name: "Ana Cruz" },
+      new Set(["read", "save"]),
+    );
+    const steps = [{ id: "read", label: "AI task" }, { id: "save", label: "Save files" }];
+    expect(parseTemplateParts("{{ trigger.name }}{{steps.read.output.amount}}{{steps.save.output}}{{secrets.webhook_key}}", { groups, steps })).toEqual([
+      { kind: "token", ref: "{{ trigger.name }}", label: "Name", preview: "Ana Cruz" },
+      { kind: "token", ref: "{{steps.read.output.amount}}", label: "Amount", preview: "250.00" },
+      { kind: "token", ref: "{{steps.save.output}}", label: "Save files" },
+      { kind: "token", ref: "{{secrets.webhook_key}}", label: "webhook_key" },
+    ]);
+  });
+
+  it("humanizes unmatched snake_case and camelCase keys", () => {
+    expect(parseTemplateParts("{{trigger.customer_phone}} {{trigger.orderNumber}}")).toEqual([
+      { kind: "token", ref: "{{trigger.customer_phone}}", label: "Customer phone" },
+      { kind: "text", text: " " },
+      { kind: "token", ref: "{{trigger.orderNumber}}", label: "Order number" },
+    ]);
+  });
+});
+
+describe("resolveTemplatePreview", () => {
+  it("substitutes sample previews and falls back to [Label] for unsampled tokens", () => {
+    const groups = variableGroups(
+      ["{{trigger.name}}", "{{trigger.service}}", "{{steps.read.output.total}}"],
+      [],
+      { name: "Ana Cruz", service: "Swedish massage" },
+      new Set(["read"]),
+    );
+    expect(
+      resolveTemplatePreview("New booking! {{trigger.name}} booked {{trigger.service}} ({{steps.read.output.total}}).", {
+        groups,
+        triggerFields: [{ name: "name", label: "Name" }, { name: "service", label: "Service" }],
+      }),
+    ).toEqual({
+      text: "New booking! Ana Cruz booked Swedish massage ([Total]).",
+      usedSample: true,
+    });
   });
 });

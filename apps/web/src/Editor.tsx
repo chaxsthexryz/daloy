@@ -1,6 +1,6 @@
 import "./editor.css";
 import { useLanguage } from "./Language";
-import { canSendAlone, definitionSchema, destination, markText, stepBranches, stepEntry, stepLabel, STEP_NOTE_MAX, triggerEntry, triggerLabel, type FormField, type ReadinessReport, type Step, type StepErrorPolicy, type Trigger } from "@daloy/engine";
+import { canSendAlone, definitionSchema, destination, formatDuration, markText, stepBranches, stepEntry, stepLabel, STEP_NOTE_MAX, triggerEntry, triggerLabel, type FormField, type ReadinessReport, type Step, type StepErrorPolicy, type Trigger } from "@daloy/engine";
 import { OUTSIDE_STEPS } from "@daloy/engine";
 import { AppMark } from "./AppMark";
 import { Background, Panel, ReactFlow, type NodeChange } from "@xyflow/react";
@@ -29,7 +29,8 @@ import { RecordTriggerSettings } from "./RecordTriggerSettings";
 import { ExplainSheet, TurnOnSheet } from "./Guide";
 import { MonitorTriggerSettings } from "./MonitorTriggerSettings";
 import { testState, type SampleResult } from "./lib/guide";
-import { parseSample, variableGroups } from "./lib/variables";
+import { parseSample, resolveTemplatePreview, variableGroups, type TemplateContext } from "./lib/variables";
+import { TemplateField } from "./TemplateField";
 import { VariablePicker } from "./VariablePicker";
 
 const explainedKey = (id: string) => `daloy.explained.${id}`;
@@ -180,6 +181,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   const [showTurnOn, setShowTurnOn] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [testedStepView, setTestedStepView] = useState(false);
 
   const reload = async () => {
     const w = await api<Loaded>("GET", `/workflows/${id}`);
@@ -439,6 +441,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   const select = (next: string | null) => {
     setSelected(next);
     setNoteOpen(false);
+    setTestedStepView(false);
   };
   const editStep = (config: unknown) => {
     let nextConfig = config;
@@ -673,19 +676,60 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   );
 
   const shownRun = sample && sampleRun?.id === sample.runId ? sampleRun : null;
+  const stepLabelsMap = useMemo(() => new Map(draft.steps.map((s) => [s.id, stepLabel(s.type, language)])), [draft.steps, language]);
+  const triggerFields = draft.trigger.type === "form" || draft.trigger.type === "sub_workflow" ? (draft.trigger.config.fields ?? []) : undefined;
+  const stepGroups = useMemo(
+    () => (step ? variableGroups(insertables(draft, step.id), shownRun?.steps ?? [], parseSample(payload), upstreamIds(draft, step.id)) : []),
+    [draft, step, shownRun, payload],
+  );
+  const templateContext = useMemo<TemplateContext>(
+    () => ({
+      groups: stepGroups,
+      triggerType: draft.trigger.type,
+      triggerFields,
+      steps: draft.steps.map((s) => ({ id: s.id, label: stepLabel(s.type, language) })),
+    }),
+    [stepGroups, draft.trigger.type, triggerFields, draft.steps, language],
+  );
   // The drawer footer, pinned under the step's settings: Test this step (steps only) and Done.
   const drawerFoot = (done: (e: React.MouseEvent<HTMLButtonElement>) => void) => (
     <div className="a7-drawer-foot">
-      {step && (
-        <button type="button" className="a7-play" onClick={() => void testRun("mock")} disabled={busy}>
-          <Play />
-          {t("Test this step")}
-        </button>
+      {step ? (
+        testedStepView && shownRun ? (
+          <button type="button" onClick={() => setTestedStepView(false)}>
+            {t("Back to settings")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="a7-play"
+            onClick={() => {
+              setTestedStepView(true);
+              void testRun("mock");
+            }}
+            disabled={busy}
+          >
+            <Play />
+            {t("Test this step")}
+          </button>
+        )
+      ) : (
+        <span className="a7-foot-note">{t("Save or Publish to keep your changes.")}</span>
       )}
       <button type="button" onClick={done}>
         {t("Done")}
       </button>
     </div>
+  );
+
+  const stepTestEl = step && (
+    <StepTest
+      step={step}
+      run={shownRun}
+      stale={!!sample && sample.key !== JSON.stringify(draft)}
+      busy={busy}
+      onReal={canSendAlone(step.type) && !step.disabled ? () => sendForReal(step) : undefined}
+    />
   );
 
   // The selected step or trigger: in the side panel on a wide screen, in a sheet over the list on a phone.
@@ -717,7 +761,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
         </div>
       )}
       {step && (
-        <section className="a7-inspector" aria-labelledby="step-heading">
+        <section className="a7-inspector" data-step-id={step.id} aria-labelledby="step-heading">
           <div className="a7-drawer-head">
             <span className="a7-drawer-icon">
               <AppMark decorative mark={stepEntry(step.type).mark} name={markText(stepEntry(step.type), language)} size={24} />
@@ -734,19 +778,21 @@ export function Editor({ id, from }: { id: string; from?: string }) {
             </button>
             {closeButton}
           </div>
-          <p className="a7-lead">
-            {destination(step, { language, trigger: draft.trigger, steps: draft.steps, chosen: chosen.get(step.id) })} · <span className="a7-step-id">{step.id}</span>
-          </p>
-          <p className="muted a7-describe">{stepEntry(step.type).description[language]}</p>
           {missingApp.get(step.id) && (
             <p className="a7-warn-note">
               {t("{app} is not connected yet.", { app: t(missingApp.get(step.id)!) })} <a href="#/apps">{t("Connect in Apps")}</a>
             </p>
           )}
+          {testedStepView && stepTestEl}
           {step.type === "google_docs" && (
             <DocTemplatePicker key={`${step.id}-template`} templateId={step.config.templateId} templateName={step.config.templateName} onPick={(templateId, templateName) => editStep({ ...step.config, templateId, templateName })} />
           )}
-          <SchemaForm key={step.id} schema={step.type === "ai" ? withoutFiles(catalog.schemas.ai!) : step.type === "google_docs" ? withoutTemplate(catalog.schemas.google_docs!) : step.type === "browser" ? withoutActions(catalog.schemas.browser!) : step.type === "switch" ? withoutCases(catalog.schemas.switch!) : step.type === "transform" ? transformSchema(catalog.schemas.transform!, step.config.op) : catalog.schemas[step.type]!} value={step.config as Record<string, unknown>} onChange={editStep} />
+          {step.type === "delay" ? (
+            <DelayEditor key={step.id} config={step.config} templateContext={templateContext} stepLabels={stepLabelsMap} onChange={editStep} />
+          ) : (
+            <SchemaForm key={step.id} schema={step.type === "ai" ? withoutFiles(catalog.schemas.ai!) : step.type === "google_docs" ? withoutTemplate(catalog.schemas.google_docs!) : step.type === "browser" ? withoutActions(catalog.schemas.browser!) : step.type === "switch" ? withoutCases(catalog.schemas.switch!) : step.type === "transform" ? transformSchema(catalog.schemas.transform!, step.config.op) : catalog.schemas[step.type]!} value={step.config as Record<string, unknown>} onChange={editStep} templateContext={templateContext} />
+          )}
+          <MessagePreview step={step} templateContext={templateContext} hasTestRun={!!shownRun} chosenName={chosen.get(step.id)} />
           {step.type === "lalamove" && (
             <p className="muted hint">
               {t("Lalamove uses lalamove_api_key and lalamove_api_secret saved in Secrets. Sandbox mode is used until Live is turned on.")}{" "}
@@ -792,7 +838,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
           <div className="a7-rows">
             {!stepBranches(step) && OUTSIDE_STEPS.has(step.type) && (
               <div className="a7-row">
-                <label htmlFor="step-on-error">{t("If this step fails")}</label>
+                <label htmlFor="step-on-error">{t("If it fails")}</label>
                 <select id="step-on-error" className="a7-pill" aria-describedby="step-on-error-hint" value={("onError" in step ? step.onError : undefined) ?? "stop"} onChange={(e) => editOnError(e.target.value as StepErrorPolicy)}>
                   <option value="stop">{t("Stop the run")}</option>
                   <option value="skip">{t("Skip it and carry on")}</option>
@@ -831,14 +877,8 @@ export function Editor({ id, from }: { id: string; from?: string }) {
               </div>
             )}
           </div>
-          <StepTest
-            step={step}
-            run={shownRun}
-            stale={!!sample && sample.key !== JSON.stringify(draft)}
-            busy={busy}
-            onReal={canSendAlone(step.type) && !step.disabled ? () => sendForReal(step) : undefined}
-          />
-          <VariablePicker key={`${step.id}-vars`} groups={variableGroups(insertables(draft, step.id), shownRun?.steps ?? [], parseSample(payload), upstreamIds(draft, step.id))} stale={!!sample && sample.key !== JSON.stringify(draft)} />
+          {!testedStepView && stepTestEl}
+          <VariablePicker key={`${step.id}-vars`} groups={stepGroups} stale={!!sample && sample.key !== JSON.stringify(draft)} />
           {addAfter(step.id, t("Add a step after this one"))}
           <ConnectTo draft={draft} step={step} onConnect={update} />
           <NextUp draft={draft} id={step.id} />
@@ -1088,17 +1128,77 @@ export function Editor({ id, from }: { id: string; from?: string }) {
 }
 
 /**
- * "Test this step" in the step's own panel (T1, decision 0110): a preview of the whole flow, with this step's last
- * attempt shown here so the owner does not have to find it in the run result. "Try this step for real" sends only it.
+ * "Test this step" in the step's own panel (T1, decision 0110, Doop frame 23): a preview of the whole flow, with this step's
+ * status banner, formatted message/email card, and last attempt shown inline. "Try this step for real" sends only it.
  */
 function StepTest({ step, run, stale, busy, onReal }: { step: Step; run: Run | null; stale: boolean; busy: boolean; onReal?: () => void }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const last = run?.steps.filter((s) => s.stepId === step.id).at(-1);
-  const real = run?.testChoices?.[step.id] && "live" in run.testChoices[step.id]!;
-  // "Test this step" itself sits in the panel footer beside Done; this section holds the result and the send-for-real button.
+  const real = Boolean(run?.testChoices?.[step.id] && "live" in run.testChoices[step.id]!);
+  const entry = stepEntry(step.type);
+  const appName = entry.app?.[language];
+  const inputObj = last?.input && typeof last.input === "object" && !Array.isArray(last.input) ? (last.input as Record<string, unknown>) : null;
+  const isEmail = (step.type === "email" || step.type === "outlook") && inputObj && typeof inputObj.subject === "string";
+  const isMsg = !isEmail && inputObj && (typeof inputObj.text === "string" || typeof inputObj.message === "string");
+
   return (
     <section className="a7-group a7-step-test" aria-labelledby="step-test-heading">
       <h3 id="step-test-heading">{t("Test this step")}</h3>
+      {run && (
+        <div className="a7-test-result" aria-live="polite">
+          {last ? (
+            <>
+              <div className="a7-test-banner" data-state={last.state === "succeeded" ? "passed" : last.state === "failed" ? "failed" : "running"}>
+                <span className="a7-test-mark" aria-hidden="true">
+                  {last.state === "succeeded" ? "✓" : last.state === "failed" ? "!" : "…"}
+                </span>
+                <div>
+                  <strong>
+                    {t(last.state === "succeeded" ? "Step test passed" : last.state === "failed" ? "Step test failed" : "Running…")}
+                  </strong>
+                  <p>
+                    {last.state === "succeeded"
+                      ? real
+                        ? t("Sent for real.")
+                        : appName
+                          ? t("{app} was faked. Nothing left your account.", { app: appName })
+                          : t("Preview run finished. Nothing left your account.")
+                      : last.error || t("The step did not finish.")}
+                  </p>
+                </div>
+              </div>
+              {last.state === "succeeded" && isEmail && (
+                <div className="a7-test-preview">
+                  <p className="a7-test-preview-title">{t(real ? "The email sent" : "The email it would send")}</p>
+                  <div className="a7-test-email-card">
+                    <div className="a7-test-email-row">
+                      <span>{t("To")}</span>
+                      <strong>{String(inputObj.to ?? "")}</strong>
+                    </div>
+                    <div className="a7-test-email-row">
+                      <span>{t("Subject")}</span>
+                      <strong>{String(inputObj.subject ?? "")}</strong>
+                    </div>
+                    <div className="a7-test-email-body">{String(inputObj.text ?? "")}</div>
+                  </div>
+                </div>
+              )}
+              {last.state === "succeeded" && isMsg && (
+                <div className="a7-test-preview">
+                  <p className="a7-test-preview-title">{t(real ? "The message sent" : "The message it would send")}</p>
+                  <div className="a7-test-email-card">
+                    <div className="a7-test-email-body">{String(inputObj.text ?? inputObj.message ?? "")}</div>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="muted">
+              {t(FINISHED.has(run.state) ? "The last test did not reach this step. Check the path before it and the sample data." : "Running…")}
+            </p>
+          )}
+        </div>
+      )}
       {onReal && (
         <div className="a7-step-test-actions">
           <button type="button" className="a7-sm" onClick={onReal} disabled={busy}>
@@ -1121,6 +1221,271 @@ function StepTest({ step, run, stale, busy, onReal }: { step: Step; run: Run | n
         </div>
       )}
     </section>
+  );
+}
+
+const DELAY_UNITS = [
+  { seconds: 60, label: "minutes" },
+  { seconds: 3600, label: "hours" },
+  { seconds: 86_400, label: "days" },
+  { seconds: 604_800, label: "weeks" },
+] as const;
+
+function pickDelayUnit(seconds: number): number {
+  const abs = Math.abs(seconds);
+  if (abs === 0) return 86_400;
+  if (abs % 604_800 === 0) return 604_800;
+  if (abs % 86_400 === 0) return 86_400;
+  if (abs % 3600 === 0) return 3600;
+  if (abs % 60 === 0) return 60;
+  return 1;
+}
+
+/** Frame 15: segmented mode toggle ("For a set time" | "Until a booking time") and plain-language "WHAT THIS MEANS" card. */
+function DelayEditor({
+  config,
+  templateContext,
+  stepLabels,
+  onChange,
+}: {
+  config: { seconds?: number; until?: string; offsetSeconds?: number };
+  templateContext: TemplateContext;
+  stepLabels: ReadonlyMap<string, string>;
+  onChange: (next: { seconds?: number; until?: string; offsetSeconds?: number }) => void;
+}) {
+  const { t, language } = useLanguage();
+  const id = useId();
+  const mode: "set" | "until" = config.until !== undefined ? "until" : "set";
+  const [unit, setUnit] = useState(() => pickDelayUnit(config.seconds ?? 86_400));
+  const [offsetUnit, setOffsetUnit] = useState(() => pickDelayUnit(config.offsetSeconds ?? -86_400));
+
+  const switchMode = (nextMode: "set" | "until") => {
+    if (nextMode === mode) return;
+    if (nextMode === "set") {
+      onChange({ seconds: config.seconds ?? 86_400 });
+      setUnit(pickDelayUnit(config.seconds ?? 86_400));
+    } else {
+      const firstDateRef =
+        templateContext.groups?.flatMap((g) => g.items).find((i) => /date|time|start|at/i.test(i.label))?.ref ??
+        templateContext.groups?.flatMap((g) => g.items)[0]?.ref ??
+        "{{trigger.appointment_at}}";
+      onChange({ until: config.until ?? firstDateRef, offsetSeconds: config.offsetSeconds ?? -86_400 });
+      setOffsetUnit(pickDelayUnit(config.offsetSeconds ?? -86_400));
+    }
+  };
+
+  if (mode === "set") {
+    const totalSeconds = Math.max(1, Math.min(2_592_000, config.seconds ?? 86_400));
+    const amount = Math.max(1, Math.round(totalSeconds / unit));
+    const units = unit === 1 ? [{ seconds: 1, label: "seconds" as const }, ...DELAY_UNITS] : DELAY_UNITS;
+    const setDuration = (nextAmount: number, nextUnit: number) => {
+      const clamped = Math.max(1, Math.min(2_592_000, Math.round(Math.max(1, nextAmount) * nextUnit)));
+      onChange({ seconds: clamped });
+    };
+    return (
+      <div className="a7-delay-wrap">
+        <div className="a7-seg" role="tablist" aria-label={t("Wait mode")}>
+          <button type="button" role="tab" aria-selected={true} onClick={() => switchMode("set")}>
+            {t("For a set time")}
+          </button>
+          <button type="button" role="tab" aria-selected={false} onClick={() => switchMode("until")}>
+            {t("Until a booking time")}
+          </button>
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-amount`}>{t("Wait for")}</label>
+          <div className="a7-delay-row">
+            <input
+              id={`${id}-amount`}
+              type="number"
+              min={1}
+              max={Math.floor(2_592_000 / unit)}
+              step={1}
+              value={amount}
+              onChange={(e) => setDuration(Number(e.target.value) || 1, unit)}
+            />
+            <select
+              aria-label={t("Unit")}
+              value={unit}
+              onChange={(e) => {
+                const nextUnit = Number(e.target.value);
+                setUnit(nextUnit);
+                setDuration(amount, nextUnit);
+              }}
+            >
+              {units.map((u) => (
+                <option key={u.seconds} value={u.seconds}>
+                  {t(u.label)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="muted">{t("Minutes, hours, days or weeks.")}</p>
+        </div>
+        <div className="a7-means-card">
+          <h4>{t("WHAT THIS MEANS")}</h4>
+          <p>{t("The next step runs {duration} after this step starts. Waiting runs show in Activity.", { duration: formatDuration(totalSeconds, language) })}</p>
+        </div>
+        <div className="a7-tip-card">
+          <span className="a7-tip-icon" aria-hidden="true">i</span>
+          <p>{t("Want a reminder before an appointment instead? Choose Until a booking time, pick the appointment date and time, and set how long before.")}</p>
+        </div>
+      </div>
+    );
+  }
+
+  const until = config.until ?? "";
+  const offset = config.offsetSeconds ?? 0;
+  const dir: "before" | "after" = offset < 0 ? "before" : "after";
+  const offsetAmount = Math.round(Math.abs(offset) / offsetUnit);
+  const offsetUnits = offsetUnit === 1 ? [{ seconds: 1, label: "seconds" as const }, ...DELAY_UNITS] : DELAY_UNITS;
+  const setOffset = (nextAmount: number, nextUnit: number, nextDir: "before" | "after") => {
+    const raw = Math.min(2_592_000, Math.round(Math.max(0, nextAmount) * nextUnit));
+    const signed = raw === 0 ? 0 : nextDir === "before" ? -raw : raw;
+    onChange({ until, ...(signed !== 0 && { offsetSeconds: signed }) });
+  };
+  const untilPreview = resolveTemplatePreview(until, templateContext).text || t("the chosen time");
+
+  return (
+    <div className="a7-delay-wrap">
+      <div className="a7-seg" role="tablist" aria-label={t("Wait mode")}>
+        <button type="button" role="tab" aria-selected={false} onClick={() => switchMode("set")}>
+          {t("For a set time")}
+        </button>
+        <button type="button" role="tab" aria-selected={true} onClick={() => switchMode("until")}>
+          {t("Until a booking time")}
+        </button>
+      </div>
+      <div className="field">
+        <TemplateField
+          id={`${id}-until`}
+          label={t("Date and time")}
+          fieldLabel={t("Date and time")}
+          value={until}
+          onChange={(v) => onChange({ until: v, ...(offset !== 0 && { offsetSeconds: offset }) })}
+          groups={templateContext.groups}
+          triggerType={templateContext.triggerType}
+          triggerFields={templateContext.triggerFields}
+          stepLabels={stepLabels}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-off-amt`}>{t("When to continue")}</label>
+        <div className="a7-delay-row a7-delay-offset">
+          <input
+            id={`${id}-off-amt`}
+            type="number"
+            min={0}
+            max={Math.floor(2_592_000 / offsetUnit)}
+            step={1}
+            value={offsetAmount}
+            onChange={(e) => setOffset(Number(e.target.value) || 0, offsetUnit, dir)}
+          />
+          <select
+            aria-label={t("Unit")}
+            value={offsetUnit}
+            onChange={(e) => {
+              const nextUnit = Number(e.target.value);
+              setOffsetUnit(nextUnit);
+              setOffset(offsetAmount, nextUnit, dir);
+            }}
+          >
+            {offsetUnits.map((u) => (
+              <option key={u.seconds} value={u.seconds}>
+                {t(u.label)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label={t("Direction")}
+            value={dir}
+            onChange={(e) => setOffset(offsetAmount, offsetUnit, e.target.value as "before" | "after")}
+          >
+            <option value="before">{t("before")}</option>
+            <option value="after">{t("after")}</option>
+          </select>
+        </div>
+      </div>
+      <div className="a7-means-card">
+        <h4>{t("WHAT THIS MEANS")}</h4>
+        <p>
+          {offset === 0
+            ? t("The next step runs at {target}. If that time has already passed, the run stops here or takes the late path.", { target: untilPreview })
+            : t(
+                offset < 0
+                  ? "The next step runs {duration} before {target}. If that time has already passed, the run stops here or takes the late path."
+                  : "The next step runs {duration} after {target}. If that time has already passed, the run stops here or takes the late path.",
+                { duration: formatDuration(Math.abs(offset), language), target: untilPreview },
+              )}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const CHANNEL_STEPS = new Set(["discord", "slack", "teams", "telegram"]);
+const MESSAGE_PREVIEW_STEPS = new Set(["discord", "slack", "teams", "telegram", "sms", "meta_reply", "whatsapp_reply", "email", "outlook", "approval"]);
+
+/** Frame 14: destination badge when picked in Apps and live "How it will look" message preview resolved against sample data. */
+function MessagePreview({
+  step,
+  templateContext,
+  hasTestRun,
+  chosenName,
+}: {
+  step: Step;
+  templateContext: TemplateContext;
+  hasTestRun: boolean;
+  chosenName?: string;
+}) {
+  const { t, language } = useLanguage();
+  if (!MESSAGE_PREVIEW_STEPS.has(step.type)) return null;
+  const entry = stepEntry(step.type);
+  const cfg = step.config as Record<string, unknown>;
+  const isMailLike = step.type === "email" || step.type === "outlook" || step.type === "approval";
+  const rawBody = step.type === "sms" ? String(cfg.message ?? "") : step.type === "approval" ? String(cfg.message ?? "") : String(cfg.text ?? "");
+  const bodyPreview = resolveTemplatePreview(rawBody, templateContext);
+  const toPreview = isMailLike ? resolveTemplatePreview(String(cfg.to ?? cfg.approver ?? ""), templateContext) : null;
+  const subjectPreview = isMailLike ? resolveTemplatePreview(String(cfg.subject ?? ""), templateContext) : null;
+  const showBody = rawBody.trim().length > 0;
+
+  return (
+    <div className="a7-msg-preview-wrap">
+      {CHANNEL_STEPS.has(step.type) && chosenName && (
+        <div className="field">
+          <span className="a7-field-label">{t("Post to")}</span>
+          <div className="a7-dest-card">
+            <AppMark decorative mark={entry.mark} name={markText(entry, language)} size={24} />
+            <span className="a7-dest-name">{chosenName}</span>
+            <a href="#/apps" className="a7-sm">
+              {t("Change")}
+            </a>
+          </div>
+        </div>
+      )}
+      {showBody && (
+        <div className="a7-msg-preview">
+          <span className="a7-field-label">{t("How it will look")}</span>
+          <div className="a7-msg-preview-card">
+            <AppMark decorative mark="form" name={t("kymavo")} size={24} />
+            <div className="a7-msg-preview-body">
+              <strong>{t("kymavo")}</strong>
+              {isMailLike && (toPreview?.text || subjectPreview?.text) && (
+                <p className="a7-msg-preview-meta">
+                  {toPreview?.text && <span>{toPreview.text}</span>}
+                  {toPreview?.text && subjectPreview?.text && " · "}
+                  {subjectPreview?.text && <span>{subjectPreview.text}</span>}
+                </p>
+              )}
+              <p className="a7-msg-preview-text">{bodyPreview.text}</p>
+            </div>
+          </div>
+          <p className="muted hint">
+            {t(hasTestRun ? "Sample values from the last test" : "Preview from sample data")}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -1361,11 +1726,22 @@ const TRIGGER_DEFAULTS: Record<Trigger["type"], Trigger> = {
   trello_card: { type: "trello_card", config: { on: "created" } },
 };
 
+const FIELD_TYPE_LABEL: Record<string, string> = {
+  text: "Text",
+  email: "Email",
+  textarea: "Long text",
+  number: "Number",
+  datetime: "Date & time",
+  resource: "Resource",
+  file: "File",
+};
+
 function TriggerPanel({ trigger, wf, onChange }: { trigger: Trigger; wf: Loaded; onChange: (t: Trigger) => void }) {
   const { t, language } = useLanguage();
   const id = useId();
   const published = wf.trigger && wf.live && wf.trigger.type === trigger.type ? wf.trigger : null;
   const [newPath, setNewPath] = useState<string | null>(null);
+  const [expandedField, setExpandedField] = useState<number | null>(null);
   const fields = trigger.type === "form" ? trigger.config.fields : trigger.type === "sub_workflow" ? (trigger.config.fields ?? []) : [];
   const setFields = (next: FormField[]) =>
     onChange(
@@ -1376,8 +1752,7 @@ function TriggerPanel({ trigger, wf, onChange }: { trigger: Trigger; wf: Loaded;
   const bookingLabels = { created: t("Booking created"), rescheduled: t("Booking rescheduled"), cancelled: t("Booking cancelled") } as const;
   const paymentEventLabels = { confirmed: t("Payment confirmed"), expired: t("Payment expired") } as const;
   return (
-    <section aria-labelledby={`${id}-h`}>
-      <h2 id={`${id}-h`}>{t("Trigger")}</h2>
+    <section className="a7-trigger-panel" aria-label={t("Trigger")}>
       <div className="field">
         <label htmlFor={`${id}-type`}>{t("Starts when")}</label>
         <select id={`${id}-type`} value={trigger.type} onChange={(e) => onChange(TRIGGER_DEFAULTS[e.target.value as Trigger["type"]])}>
@@ -1658,57 +2033,97 @@ function TriggerPanel({ trigger, wf, onChange }: { trigger: Trigger; wf: Loaded;
         </>
       )}
       {(trigger.type === "form" || trigger.type === "sub_workflow") && (
-        <fieldset>
-          <legend>{t(trigger.type === "sub_workflow" ? "Expected inputs" : "Form fields")}</legend>
-          {fields.map((f, i) => {
-            const set = (patch: Partial<FormField>) => setFields(fields.map((g, j) => (j === i ? { ...g, ...patch } : g)));
-            return (
-              <div className="row" key={i}>
-                <input aria-label={t("Field {number} name", { number: i + 1 })} value={f.name} onChange={(e) => set({ name: e.target.value })} />
-                <input aria-label={t("Field {number} label", { number: i + 1 })} value={f.label} onChange={(e) => set({ label: e.target.value })} />
-                {/* Number limits and datetime zones only exist on their own types, so changing the type drops them. */}
-                <select
-                  aria-label={t("Field {number} type", { number: i + 1 })}
-                  value={f.type}
-                  onChange={(e) => {
-                    const type = e.target.value as FormField["type"];
-                    set({ type, min: undefined, max: undefined, integer: undefined, slotMinutes: undefined, timezone: type === "datetime" ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined });
-                  }}
-                >
-                  {(trigger.type === "sub_workflow" ? ["text", "email", "textarea", "number", "datetime", "resource"] : ["text", "email", "textarea", "number", "datetime", "resource", "file"]).map((kind) => (
-                    <option key={kind} value={kind}>{t(kind)}</option>
-                  ))}
-                </select>
-                <label className="check">
-                  <input type="checkbox" checked={f.required} onChange={(e) => set({ required: e.target.checked })} /> {t("required")}
-                </label>
-                {f.type === "number" && (
-                  <>
-                    <input aria-label={t("Field {number} minimum", { number: i + 1 })} type="number" step="any" placeholder={t("min")} value={f.min ?? ""} onChange={(e) => set({ min: e.target.value === "" ? undefined : Number(e.target.value) })} />
-                    <input aria-label={t("Field {number} maximum", { number: i + 1 })} type="number" step="any" placeholder={t("max")} value={f.max ?? ""} onChange={(e) => set({ max: e.target.value === "" ? undefined : Number(e.target.value) })} />
-                    <label className="check">
-                      <input type="checkbox" checked={f.integer ?? false} onChange={(e) => set({ integer: e.target.checked || undefined })} /> {t("whole number")}
-                    </label>
-                  </>
-                )}
-                {f.type === "datetime" && (
-                  <>
-                    <input aria-label={t("Field {number} timezone", { number: i + 1 })} placeholder="Asia/Manila" value={f.timezone ?? ""} onChange={(e) => set({ timezone: e.target.value })} />
-                    <input aria-label={t("Field {number} slot minutes", { number: i + 1 })} type="number" min={1} max={1440} step={1} placeholder={t("slot minutes")} value={f.slotMinutes ?? ""} onChange={(e) => set({ slotMinutes: e.target.value === "" ? undefined : Number(e.target.value) })} />
-                  </>
-                )}
-                {f.type === "resource" && <span className="muted">{t("a resource from the Resources page")}</span>}
-                {f.type === "file" && <span className="muted">{t("photos or PDFs, up to 5 MB each, 3 per field")}</span>}
-                <button type="button" className="quiet" onClick={() => setFields(fields.filter((_, j) => j !== i))} disabled={trigger.type === "form" && fields.length === 1}>
-                  {t("Remove")}
-                </button>
-              </div>
-            );
-          })}
-          <button type="button" className="quiet" onClick={() => setFields([...fields, { name: `field_${fields.length + 1}`, label: t("New field"), type: "text", required: false }])}>
-            {t("Add field")}
+        <div className="a7-trigger-fields" role="group" aria-label={t(trigger.type === "sub_workflow" ? "Expected inputs" : "Form fields")}>
+          <div className="a7-trigger-fields-head">
+            <span className="a7-field-label">{t(trigger.type === "sub_workflow" ? "Expected inputs" : "Questions on the form")}</span>
+            <span className="muted">{t(fields.length === 1 ? "1 field" : "{count} fields", { count: fields.length })}</span>
+          </div>
+          <div className="a7-rows">
+            {fields.map((f, i) => {
+              const set = (patch: Partial<FormField>) => setFields(fields.map((g, j) => (j === i ? { ...g, ...patch } : g)));
+              const expanded = expandedField === i;
+              return (
+                <div className="a7-field-row" key={i}>
+                  <button
+                    type="button"
+                    className="a7-field-summary"
+                    aria-expanded={expanded}
+                    onClick={() => setExpandedField(expanded ? null : i)}
+                  >
+                    <span className="a7-field-summary-name">{f.label || f.name}</span>
+                    {f.required && <span className="a7-field-badge">{t("Required")}</span>}
+                    <span className="a7-field-type">{t(FIELD_TYPE_LABEL[f.type] ?? f.type)}</span>
+                  </button>
+                  {expanded && (
+                    <div className="a7-field-edit">
+                      <div className="row">
+                        <input aria-label={t("Field {number} name", { number: i + 1 })} value={f.name} onChange={(e) => set({ name: e.target.value })} />
+                        <input aria-label={t("Field {number} label", { number: i + 1 })} value={f.label} onChange={(e) => set({ label: e.target.value })} />
+                        {/* Number limits and datetime zones only exist on their own types, so changing the type drops them. */}
+                        <select
+                          aria-label={t("Field {number} type", { number: i + 1 })}
+                          value={f.type}
+                          onChange={(e) => {
+                            const type = e.target.value as FormField["type"];
+                            set({ type, min: undefined, max: undefined, integer: undefined, slotMinutes: undefined, timezone: type === "datetime" ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined });
+                          }}
+                        >
+                          {(trigger.type === "sub_workflow" ? ["text", "email", "textarea", "number", "datetime", "resource"] : ["text", "email", "textarea", "number", "datetime", "resource", "file"]).map((kind) => (
+                            <option key={kind} value={kind}>{t(kind)}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="a7-field-edit-meta">
+                        <label className="check">
+                          <input type="checkbox" checked={f.required} onChange={(e) => set({ required: e.target.checked })} /> {t("required")}
+                        </label>
+                        <button
+                          type="button"
+                          className="quiet"
+                          onClick={() => {
+                            setFields(fields.filter((_, j) => j !== i));
+                            setExpandedField(null);
+                          }}
+                          disabled={trigger.type === "form" && fields.length === 1}
+                        >
+                          {t("Remove")}
+                        </button>
+                      </div>
+                      {f.type === "number" && (
+                        <div className="row">
+                          <input aria-label={t("Field {number} minimum", { number: i + 1 })} type="number" step="any" placeholder={t("min")} value={f.min ?? ""} onChange={(e) => set({ min: e.target.value === "" ? undefined : Number(e.target.value) })} />
+                          <input aria-label={t("Field {number} maximum", { number: i + 1 })} type="number" step="any" placeholder={t("max")} value={f.max ?? ""} onChange={(e) => set({ max: e.target.value === "" ? undefined : Number(e.target.value) })} />
+                          <label className="check">
+                            <input type="checkbox" checked={f.integer ?? false} onChange={(e) => set({ integer: e.target.checked || undefined })} /> {t("whole number")}
+                          </label>
+                        </div>
+                      )}
+                      {f.type === "datetime" && (
+                        <div className="row">
+                          <input aria-label={t("Field {number} timezone", { number: i + 1 })} placeholder="Asia/Manila" value={f.timezone ?? ""} onChange={(e) => set({ timezone: e.target.value })} />
+                          <input aria-label={t("Field {number} slot minutes", { number: i + 1 })} type="number" min={1} max={1440} step={1} placeholder={t("slot minutes")} value={f.slotMinutes ?? ""} onChange={(e) => set({ slotMinutes: e.target.value === "" ? undefined : Number(e.target.value) })} />
+                        </div>
+                      )}
+                      {f.type === "resource" && <span className="muted">{t("a resource from the Resources page")}</span>}
+                      {f.type === "file" && <span className="muted">{t("photos or PDFs, up to 5 MB each, 3 per field")}</span>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className="a7-sm"
+            onClick={() => {
+              const nextIndex = fields.length;
+              setFields([...fields, { name: `field_${nextIndex + 1}`, label: t("New field"), type: "text", required: false }]);
+              setExpandedField(nextIndex);
+            }}
+          >
+            + {t(trigger.type === "form" ? "Add a question" : "Add field")}
           </button>
-        </fieldset>
+        </div>
       )}
       {published?.webhookPath && (
         <p className="muted hint">
@@ -1727,9 +2142,15 @@ function TriggerPanel({ trigger, wf, onChange }: { trigger: Trigger; wf: Loaded;
         </p>
       )}
       {published && trigger.type === "form" && (
-        <div className="actions">
-          {t("Public form:")} <a href={`/forms/${published.id}`}>{`${location.origin}/forms/${published.id}`}</a>
-          <FormEmbed link={`${location.origin}/forms/${published.id}`} />
+        <div className="a7-embed-card">
+          <div className="a7-embed-copy">
+            <strong>{t("Put the form on your website")}</strong>
+            <p className="muted">{t("Paste the code where the form should show.")}</p>
+            <a href={`/forms/${published.id}`}>{t("Open public form")}</a>
+          </div>
+          <div className="a7-embed-action">
+            <FormEmbed link={`${location.origin}/forms/${published.id}`} />
+          </div>
         </div>
       )}
     </section>
