@@ -26,13 +26,13 @@ test("an owner starts from the top button, narrows the list, deletes a draft and
   await publish(page, "Fine", [{ id: "pause", type: "delay", config: { seconds: 1 } }]);
   const run = await (await page.request.post(`/workflows/${broken}/runs`, { data: { payload: {} } })).json();
 
-  // The header button opens New automation, and picking a template opens the workflow editor with the saved draft.
+  // The header button opens New automation, and a guided template reaches its first step (which makes a draft).
   await page.reload();
   await page.getByRole("main").getByRole("link", { name: "New automation" }).click();
   await expect(page).toHaveURL(/#\/new$/);
   await page.getByRole("button", { name: "Use this: Track an office request" }).click();
-  await expect(page).toHaveURL(/#\/w\/[^/]+$/);
-  await expect(page.getByRole("heading", { name: "Office requests", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/#\/a\/[^/]+$/);
+  await expect(page.getByLabel("Automation name")).toBeVisible();
 
   // Problem filter and search, with the failed automation sorted first.
   await page.getByRole("link", { name: "Automations", exact: true }).first().click();

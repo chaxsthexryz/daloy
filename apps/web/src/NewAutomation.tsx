@@ -130,7 +130,7 @@ export function NewAutomationPage({
         message: t(slug ? "Created draft from template." : "Created blank automation."),
         tone: "success",
       });
-      location.hash = `#/w/${wf.id}`;
+      location.hash = item ? `#/a/${wf.id}` : `#/w/${wf.id}`;
     } catch (err) {
       const taken = err instanceof ApiError && err.status === 409;
       setError(taken ? t("An automation with that name already exists.") : (err as Error).message);

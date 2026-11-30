@@ -65,6 +65,8 @@ test("Booking with a GCash or QR Ph deposit omits PayMongo, adds a resource inli
 
   await page.goto("/#/new");
   await page.getByRole("button", { name: "Use this: Booking with a GCash or QR Ph deposit" }).click();
+  await expect(page).toHaveURL(/#\/a\/[^/]+$/);
+  await page.getByRole("link", { name: "Edit steps" }).click();
   await expect(page).toHaveURL(/#\/w\/[^/]+$/);
   const explain = page.locator(".e5-drawer").filter({ hasText: "Explain this flow" });
   if (await explain.isVisible().catch(() => false)) {
