@@ -20,21 +20,32 @@ import {
   type PurchaseRequestAnswers,
   type PurchaseSetup,
   type GeneratedSetup,
+  type ReadinessReport,
   type Setup,
   type WorkflowDefinition,
 } from "@daloy/engine";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { api, ApiError, type Version, type Workflow } from "./api";
+import { api, ApiError, checkWorkflowReadiness, type Run, type Version, type Workflow } from "./api";
 import { FormEmbed } from "./FormEmbed";
 import { DeliveryList, type Delivery } from "./Connections";
+import {
+  ConnectStepPanel,
+  requiredAppsForDefinition,
+  SetupChecklistShell,
+  TestStepPanel,
+  TurnOnStepPanel,
+  type ChecklistStepDef,
+  type ConnectionInfo,
+  type EmailSettingsInfo,
+} from "./GuidedSteps";
 import { AutomationStatusPage, GeneratedWizard } from "./GuidedWizard";
 import { newestDraft } from "./lib/drafts";
-import { needsAttention, requestCounts, requestKind, stepStates, type RequestKind } from "./lib/guided";
+import { needsAttention, requestCounts, requestKind, type RequestKind } from "./lib/guided";
 import { MailNotice } from "./MailNotice";
 import { AutomationTabs } from "./Nav";
 import { TAKING_LONGER } from "./Runs";
+import { pushToast } from "./Toast";
 
-type Step = (typeof SETUP_STEPS)[number];
 type Detail = Omit<Workflow, "live"> & { trigger: { id: string; type: string; webhookPath: string | null } | null; live: Version | null; latest: Version | null };
 type RequestRow = { id: string; reference: string; subject: string; createdAt: string; runId: string; runState: string; runError: string | null; deliveries: Delivery[] };
 
@@ -269,45 +280,114 @@ export function OfficeRequestPage({ id }: { id: string }) {
   );
 }
 
-/** What the side panel of a guided setup says about each step, and its footnote. */
-type Side<S extends string> = { labels: Record<S, string>; note: string };
-
 /**
- * The parts both guided setups share: answers saved at every step, Save and finish later, and Turn on, which publishes
- * the definition built from the answers. The API refuses Turn on while a connection or the named approver is missing.
- * The page follows the Doop frames rBZ4Ixi2bD and BXrDhLPy_-: step counter and bar, the form, and the setup steps beside it.
+ * Shared 4-step vertical setup checklist for Office requests and Purchase requests (Doop frames 01 to 05).
+ * Preserves SETUP_STEPS / PURCHASE_SETUP_STEPS persistence in PATCH /workflows/:id/setup and publishes on Turn on.
  */
-function useWizard<S extends string, A extends { name: string }>(wf: Detail, steps: readonly S[], start: S, initial: A, template: string | undefined, definition: (a: A) => WorkflowDefinition, onLive: () => Promise<void>, side: Side<S>) {
-  const { t } = useLanguage();
+function useWizard<S extends string, A extends { name: string }>(
+  wf: Detail,
+  steps: readonly S[],
+  start: S,
+  initial: A,
+  template: string | undefined,
+  definition: (a: A) => WorkflowDefinition,
+  onLive: () => Promise<void>,
+) {
+  const { t, language } = useLanguage();
   const [step, setStep] = useState<S>(start);
   const [answers, setAnswers] = useState(initial);
+  const [readiness, setReadiness] = useState<ReadinessReport | null>(null);
+  const [connections, setConnections] = useState<ConnectionInfo[] | null>(null);
+  const [emailInfo, setEmailInfo] = useState<EmailSettingsInfo | null>(null);
+  const [testRunId, setTestRunId] = useState<string | null>(null);
+  const [testRun, setTestRun] = useState<Run | null>(null);
+  const [testSkipped, setTestSkipped] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("saved");
   const [error, setError] = useState("");
-  // One save at a time: a fast double click must not run Next twice, publish two versions or step back over saved answers.
+  // One save at a time: a fast double click must not run Continue twice, publish two versions or step back over saved answers.
   const [busy, setBusy] = useState(false);
-  const index = steps.indexOf(step);
+  const index = Math.max(0, steps.indexOf(step));
+  const currentDef = definition(answers);
+
+  const refreshChecks = async (def = currentDef) => {
+    try {
+      const [r, c, e] = await Promise.all([
+        checkWorkflowReadiness(def, wf.id),
+        api<{ connections: ConnectionInfo[] }>("GET", "/settings/connections").catch(() => null),
+        api<{ sender: { status: string; address?: string } | null; installationAllowed?: boolean }>("GET", "/settings/email").catch(() => null),
+      ]);
+      setReadiness(r);
+      if (c) setConnections(c.connections);
+      if (e) setEmailInfo({ sender: e.sender ?? null, installationAllowed: e.installationAllowed });
+    } catch {
+      setReadiness(null);
+    }
+  };
+
+  useEffect(() => {
+    if (index === 1 || index === 3) void refreshChecks(currentDef);
+    const onFocus = () => {
+      if (index === 1 || index === 3) void refreshChecks(currentDef);
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [index, wf.id]);
+
+  useEffect(() => {
+    if (!testRunId) return;
+    let stop = false;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const r = await api<Run>("GET", `/runs/${testRunId}`);
+        if (stop) return;
+        setTestRun(r);
+        if (r.state === "pending" || r.state === "running" || r.state === "waiting") {
+          timer = window.setTimeout(() => void poll(), 800);
+        }
+      } catch {
+        // ignore poll glitch
+      }
+    };
+    void poll();
+    return () => {
+      stop = true;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [testRunId]);
+
   const save = async (next: S) => {
     setError("");
+    setSaveState("saving");
     try {
       await api("PATCH", `/workflows/${wf.id}/setup`, { ...(template ? { template } : {}), step: next, answers });
       if (answers.name !== wf.name) await api("PATCH", `/workflows/${wf.id}`, { name: answers.name });
+      setSaveState("saved");
       return true;
     } catch (err) {
       setError((err as Error).message);
+      setSaveState("idle");
       return false;
     }
   };
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
     try {
       if (index < steps.length - 1) {
-        if (await save(steps[index + 1]!)) setStep(steps[index + 1]!);
+        const nextStep = steps[index + 1]!;
+        if (await save(nextStep)) {
+          setStep(nextStep);
+          if (index + 1 === 1 || index + 1 === 3) await refreshChecks(currentDef);
+        }
         return;
       }
       if (!(await save(step))) return;
       try {
-        await api("POST", `/workflows/${wf.id}/versions`, { definition: definition(answers), publish: true });
+        await api("POST", `/workflows/${wf.id}/versions`, { definition: currentDef, publish: true });
+        pushToast({ message: t("Automation turned on."), tone: "success" });
         await onLive();
       } catch (err) {
         setError((err as Error).message);
@@ -316,6 +396,7 @@ function useWizard<S extends string, A extends { name: string }>(wf: Detail, ste
       setBusy(false);
     }
   };
+
   const later = async () => {
     if (busy) return;
     setBusy(true);
@@ -325,118 +406,191 @@ function useWizard<S extends string, A extends { name: string }>(wf: Detail, ste
       setBusy(false);
     }
   };
-  const edit = (to: S, what: string) => (
-    <button type="button" className="ops-link" aria-label={`${t("Edit")}: ${t(what)}`} onClick={() => setStep(to)}>
-      {t("Edit")}
-    </button>
-  );
-  const frame = (stepTitle: string, body: ReactNode) => {
-    const states = stepStates(steps.length, index);
+
+  const skipTest = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const nextStep = steps[3]!;
+      if (await save(nextStep)) {
+        setTestSkipped(true);
+        setStep(nextStep);
+        await refreshChecks(currentDef);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runSampleTest = async (payload: Record<string, unknown>) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      setTestSkipped(false);
+      await save(step);
+      const r = await api<{ id: string }>("POST", `/workflows/${wf.id}/test-runs`, {
+        definition: currentDef,
+        payload,
+        mode: "mock",
+      });
+      setTestRunId(r.id);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const renderChecklist = (opts: {
+    subtitle: string;
+    step1Summary: string;
+    questionsBody: ReactNode;
+    samplePayload: Record<string, unknown>;
+    connectExtra?: ReactNode;
+    testExtra?: ReactNode;
+    turnOnExtra?: ReactNode;
+  }) => {
+    const requiredApps = requiredAppsForDefinition(currentDef, language);
+    const step2Summary = requiredApps.length > 0 ? requiredApps.map((a) => a.name).join(", ") : t("Everything required is ready");
+    const step3Summary = testRun?.state === "succeeded" ? t("Test passed") : testSkipped ? t("Test skipped") : t("A sample run, nothing real is sent");
+    const origin = typeof location !== "undefined" ? location.origin : "";
+    const formLink = wf.trigger?.type === "form" ? `${origin}/forms/${wf.trigger.id}` : null;
+    const turnOnBlocked = readiness !== null && !readiness.ready;
+    const saveStatus = saveState === "saving" ? t("Saving…") : saveState === "saved" ? t("Draft, saved just now") : t("Draft");
+
+    const checklistSteps: ChecklistStepDef[] = [
+      {
+        id: steps[0]!,
+        title: "Answer a few questions",
+        upcomingSubtitle: "Name and customize your details",
+        completedSummary: opts.step1Summary,
+        onEdit: () => setStep(steps[0]!),
+        body: (
+          <>
+            {opts.questionsBody}
+            <p role="alert" className="gp-error" hidden={!error}>{error}</p>
+            <div className="dc-step-actions">
+              <button type="submit" className="ops-button blue" disabled={busy}>
+                {busy ? t("Saving…") : t("Continue")}
+              </button>
+              <button type="button" className="dc-quiet-btn" disabled={busy} onClick={() => void later()}>
+                {t("Finish later")}
+              </button>
+            </div>
+          </>
+        ),
+      },
+      {
+        id: steps[1]!,
+        title: "Connect what is required",
+        upcomingSubtitle: "Connect apps and check requirements",
+        completedSummary: step2Summary,
+        onEdit: () => setStep(steps[1]!),
+        body: (
+          <ConnectStepPanel
+            definition={currentDef}
+            readiness={readiness}
+            connections={connections}
+            emailInfo={emailInfo}
+            onRefresh={() => void refreshChecks(currentDef)}
+            busy={busy}
+            error={error}
+            onFinishLater={() => void later()}
+            extraContent={opts.connectExtra}
+          />
+        ),
+      },
+      {
+        id: steps[2]!,
+        title: "Send yourself a test",
+        upcomingSubtitle: "A sample run, nothing real is sent",
+        completedSummary: step3Summary,
+        onEdit: () => setStep(steps[2]!),
+        body: (
+          <TestStepPanel
+            definition={currentDef}
+            samplePayload={opts.samplePayload}
+            testRun={testRun}
+            onRunTest={() => void runSampleTest(opts.samplePayload)}
+            onSkipTest={() => void skipTest()}
+            onFinishLater={() => void later()}
+            busy={busy}
+            error={error}
+            extraContent={opts.testExtra}
+          />
+        ),
+      },
+      {
+        id: steps[3]!,
+        title: "Turn on",
+        upcomingSubtitle: "Need extra steps or branches? You can edit steps after.",
+        body: (
+          <TurnOnStepPanel
+            definition={currentDef}
+            readiness={readiness}
+            testPassed={testRun?.state === "succeeded"}
+            testSkipped={testSkipped}
+            formLink={formLink}
+            webhookLink={null}
+            turnOnBlocked={turnOnBlocked}
+            busy={busy}
+            error={error}
+            onFinishLater={() => void later()}
+            extraContent={opts.turnOnExtra}
+          />
+        ),
+      },
+    ];
+
     return (
-      <main className="page ops gp motion-page">
-        <header className="ops-head">
-          <div className="gp-title">
-            <h1>{wf.name}</h1>
-          </div>
-          <span className="gp-tag"><Text>Draft</Text></span>
-        </header>
-        <div className="ops-layout">
-          <form className="ops-main" onSubmit={(e) => void onSubmit(e)}>
-            <p id="request-step" className="gp-eyebrow">
-              {t("Step {step} of {total}", { step: index + 1, total: steps.length })}
-            </p>
-            <div className="gp-bar" role="progressbar" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={index + 1} aria-labelledby="request-step">
-              {steps.map((s, i) => (
-                <i key={s} data-done={i <= index ? "" : undefined} />
-              ))}
-            </div>
-            <h2>{t(stepTitle)}</h2>
-            <div className="gp-body">{body}</div>
-            <p role="alert" className="gp-error" hidden={!error}>
-              {error}
-            </p>
-            <div className="gp-actions">
-              <button className={`ops-button ${index === steps.length - 1 ? "blue" : "dark"}`} disabled={busy}>
-                {busy ? t("Saving…") : index === steps.length - 1 ? t("Turn on") : t("Next")}
-              </button>
-              <button type="button" className="ops-button" disabled={busy} onClick={() => void later()}>
-                {t("Save and finish later")}
-              </button>
-            </div>
-            {index > 0 && (
-              <div className="gp-actions">
-                <button type="button" className="ops-button" disabled={busy} onClick={() => setStep(steps[index - 1]!)}>
-                  {t("Back")}
-                </button>
-              </div>
-            )}
-          </form>
-          <aside className="ops-panel" aria-labelledby="setup-steps">
-            <p id="setup-steps" className="gp-eyebrow"><Text>Setup steps</Text></p>
-            <h2>{wf.name}</h2>
-            <ol className="gp-steps">
-              {steps.map((s, i) => (
-                <li key={s} aria-current={states[i] === "current" ? "step" : undefined}>
-                  <b aria-hidden="true">{i + 1}</b>
-                  <strong>{t(side.labels[s])}</strong>
-                  <span>{t(states[i] === "complete" ? "Complete" : states[i] === "current" ? "Current step" : "Upcoming")}</span>
-                </li>
-              ))}
-            </ol>
-            <p className="gp-note">{t(side.note)}</p>
-          </aside>
-        </div>
-      </main>
+      <SetupChecklistShell
+        workflowId={wf.id}
+        title={answers.name || wf.name}
+        subtitle={opts.subtitle}
+        definition={currentDef}
+        saveStatus={saveStatus}
+        steps={checklistSteps}
+        activeIndex={index}
+        onSubmit={(e) => void onSubmit(e)}
+      />
     );
   };
-  return { step, answers, setAnswers, edit, frame };
+
+  return { answers, setAnswers, renderChecklist };
 }
 
-/** The review step: one row per setting, each with a way back to the step that sets it. */
-function ReviewTable({ rows }: { rows: { label: string; value: ReactNode; edit?: ReactNode }[] }) {
-  const { t } = useLanguage();
-  return (
-    <table className="ops-table gp-review">
-      <thead>
-        <tr>
-          <th scope="col"><Text>Setting</Text></th>
-          <th scope="col"><Text>Selected value</Text></th>
-          <th scope="col"><span className="ops-sr"><Text>Change</Text></span></th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.label}>
-            <th scope="row">{t(r.label)}</th>
-            <td>{r.value}</td>
-            <td className="c-edit">{r.edit}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-const STEP_TITLES: Record<Step, string> = { name: "Name", fields: "Fields staff fill in", destinations: "Where requests and alerts go", review: "Review and turn on" };
-const STEP_LABELS: Record<Step, string> = { name: "Name", fields: "Form fields", destinations: "Destinations", review: "Review and turn on" };
-
-function SetupWizard({ wf, setup, onLive }: { wf: Detail; setup: Setup; onLive: () => Promise<void> }) {
+export function SetupWizard({ wf, setup, onLive }: { wf: Detail; setup: Setup; onLive: () => Promise<void> }) {
   const { language, t } = useLanguage();
-  const { step, answers, setAnswers, edit, frame } = useWizard(wf, SETUP_STEPS, setup.step, setup.answers, undefined, (a) => officeRequestDefinition(a, language), onLive, { labels: STEP_LABELS, note: "Work saved after each completed step." });
+  const { answers, setAnswers, renderChecklist } = useWizard(
+    wf,
+    SETUP_STEPS,
+    setup.step,
+    setup.answers,
+    undefined,
+    (a) => officeRequestDefinition(a, language),
+    onLive,
+  );
   const extra = (f: "location" | "details", on: boolean) =>
     setAnswers({ ...answers, extraFields: (["location", "details"] as const).filter((x) => (x === f ? on : answers.extraFields.includes(x))) });
   const apps = [answers.sheets && t("Google Sheets"), answers.slack && t("Slack")].filter(Boolean).join(", ");
+  const step1Summary = [answers.name, answers.notifyEmail, apps ? t("Optional apps: {apps}", { apps }) : ""].filter(Boolean).join(" · ");
 
-  return frame(
-    STEP_TITLES[step],
-    <>
-      {step === "name" && (
+  return renderChecklist({
+    subtitle: t("Staff fill in a form. Each request gets a reference. Your office receives a notification."),
+    step1Summary,
+    samplePayload: SAMPLE_REQUEST,
+    questionsBody: (
+      <>
         <div className="gp-field">
           <label htmlFor="setup-name"><Text>Automation name</Text></label>
           <input id="setup-name" value={answers.name} onChange={(e) => setAnswers({ ...answers, name: e.target.value })} required maxLength={200} />
         </div>
-      )}
-      {step === "fields" && (
+        <div className="gp-field">
+          <label htmlFor="setup-notify"><Text>Send the office notification to</Text></label>
+          <input id="setup-notify" type="email" value={answers.notifyEmail} onChange={(e) => setAnswers({ ...answers, notifyEmail: e.target.value })} required maxLength={254} />
+          <p className="gp-hint">{t("Requests are saved to the request list of {name} in kymavo.", { name: answers.name })}</p>
+        </div>
         <fieldset className="gp-fieldset">
           <legend><Text>Staff always give their name, their email and what needs attention. Also ask:</Text></legend>
           <label className="gp-check">
@@ -448,64 +602,43 @@ function SetupWizard({ wf, setup, onLive }: { wf: Detail; setup: Setup; onLive: 
             {t("Anything else we should know?")}
           </label>
         </fieldset>
-      )}
-      {step === "destinations" && (
-        <>
-          <p className="gp-hint">{t("Requests are saved to the request list of {name} in kymavo.", { name: answers.name })}</p>
-          <div className="gp-field">
-            <label htmlFor="setup-notify"><Text>Send the office notification to</Text></label>
-            <input id="setup-notify" type="email" value={answers.notifyEmail} onChange={(e) => setAnswers({ ...answers, notifyEmail: e.target.value })} required maxLength={254} />
-          </div>
-          <fieldset className="gp-fieldset">
-            <legend><Text>Also send each request to (optional)</Text></legend>
-            <label className="gp-check">
-              <input type="checkbox" checked={answers.sheets ?? false} onChange={(e) => setAnswers({ ...answers, sheets: e.target.checked })} /> {t("A row in your Google Sheet")}
-            </label>
-            <label className="gp-check">
-              <input type="checkbox" checked={answers.slack ?? false} onChange={(e) => setAnswers({ ...answers, slack: e.target.checked })} /> {t("A short note in your Slack channel (reference and subject only)")}
-            </label>
-            <p className="gp-hint">
-              <Text>Connect them and pick the sheet and channel in</Text> <a href="#/apps"><Text>Apps</Text></a><Text>. Turning on checks that they are connected.</Text>
-            </p>
-          </fieldset>
-        </>
-      )}
-      {step === "review" && (
-        <>
-          <p className="gp-callout"><Text>New submissions will create a request and send a receipt.</Text></p>
-          <ReviewTable
-            rows={[
-              { label: "Request list", value: answers.name, edit: edit("name", "Request list") },
-              {
-                label: "Request form",
-                value: [t("Name"), t("Email"), t("What needs attention?"), answers.extraFields.includes("location") && t("Where is it?"), answers.extraFields.includes("details") && t("Anything else we should know?")].filter(Boolean).join(", "),
-                edit: edit("fields", "Request form"),
-              },
-              { label: "Office inbox", value: answers.notifyEmail, edit: edit("destinations", "Office inbox") },
-              { label: "Receipt to the requester", value: t("Receipt with the request reference") },
-              { label: "Optional apps", value: apps || t("None"), edit: edit("destinations", "Optional apps") },
-            ]}
-          />
-          <MailNotice />
-          <p className="gp-hint"><Text>Email goes out through the mail server in this installation's settings. A local demo delivers it to Mailpit.</Text></p>
-          <details className="gp-details">
-            <summary><Text>Example messages</Text></summary>
-            <PreviewResult answers={answers} sample={SAMPLE_REQUEST} />
-          </details>
-        </>
-      )}
-    </>,
-  );
+        <fieldset className="gp-fieldset">
+          <legend><Text>Also send each request to (optional)</Text></legend>
+          <label className="gp-check">
+            <input type="checkbox" checked={answers.sheets ?? false} onChange={(e) => setAnswers({ ...answers, sheets: e.target.checked })} /> {t("A row in your Google Sheet")}
+          </label>
+          <label className="gp-check">
+            <input type="checkbox" checked={answers.slack ?? false} onChange={(e) => setAnswers({ ...answers, slack: e.target.checked })} /> {t("A short note in your Slack channel (reference and subject only)")}
+          </label>
+        </fieldset>
+      </>
+    ),
+    connectExtra: (
+      <p className="gp-hint">
+        <Text>Connect them and pick the sheet and channel in</Text> <a href="#/apps"><Text>Apps</Text></a><Text>. Turning on checks that they are connected.</Text>
+      </p>
+    ),
+    testExtra: (
+      <details className="gp-details">
+        <summary><Text>Example messages</Text></summary>
+        <PreviewResult answers={answers} sample={SAMPLE_REQUEST} />
+      </details>
+    ),
+    turnOnExtra: (
+      <>
+        <MailNotice />
+        <p className="gp-hint"><Text>Email goes out through the mail server in this installation's settings. A local demo delivers it to Mailpit.</Text></p>
+      </>
+    ),
+  });
 }
 
 type Member = { userId: string; email: string; role: string };
-const PURCHASE_TITLES: Record<(typeof PURCHASE_SETUP_STEPS)[number], string> = { name: "Name", approver: "Who decides", destinations: "Where approved requests go", review: "Review and turn on" };
-const PURCHASE_LABELS: Record<(typeof PURCHASE_SETUP_STEPS)[number], string> = { name: "Name", approver: "Approval", destinations: "Destinations", review: "Review and turn on" };
 
 /** Purchase request with a named approver (roadmap phase 5): the Microsoft office template, Outlook and Teams optional. */
-function PurchaseWizard({ wf, setup, onLive }: { wf: Detail; setup: PurchaseSetup; onLive: () => Promise<void> }) {
+export function PurchaseWizard({ wf, setup, onLive }: { wf: Detail; setup: PurchaseSetup; onLive: () => Promise<void> }) {
   const { language, t } = useLanguage();
-  const { step, answers, setAnswers, edit, frame } = useWizard<(typeof PURCHASE_SETUP_STEPS)[number], PurchaseRequestAnswers>(
+  const { answers, setAnswers, renderChecklist } = useWizard<(typeof PURCHASE_SETUP_STEPS)[number], PurchaseRequestAnswers>(
     wf,
     PURCHASE_SETUP_STEPS,
     setup.step,
@@ -513,106 +646,97 @@ function PurchaseWizard({ wf, setup, onLive }: { wf: Detail; setup: PurchaseSetu
     PURCHASE_REQUEST,
     (a) => purchaseRequestDefinition(a, language),
     onLive,
-    { labels: PURCHASE_LABELS, note: "Only eligible workspace members can be named as approvers." },
   );
   // Only the owner and members with the approver role may decide (decision 0022).
   const [approvers, setApprovers] = useState<Member[] | null>(null);
   useEffect(() => void api<Member[]>("GET", "/workspace/members").then((m) => setApprovers(m.filter((x) => x.role === "owner" || x.role === "approver")), () => setApprovers([])), []);
   const preview = previewPurchaseRequest(answers, SAMPLE_PURCHASE, language);
   const approval = preview.messages.find((m) => m.via === "kymavo approval link");
+  const step1Summary = [answers.name, t("Approver: {approver}", { approver: answers.approver }), answers.purchasingEmail].filter(Boolean).join(" · ");
 
-  return frame(
-    PURCHASE_TITLES[step],
-    <>
-      {step === "name" && (
+  return renderChecklist({
+    subtitle: t("Ask a reviewer before notifying purchasing."),
+    step1Summary,
+    samplePayload: SAMPLE_PURCHASE,
+    questionsBody: (
+      <>
         <div className="gp-field">
           <label htmlFor="setup-name"><Text>Automation name</Text></label>
           <input id="setup-name" value={answers.name} onChange={(e) => setAnswers({ ...answers, name: e.target.value })} required maxLength={200} />
         </div>
-      )}
-      {step === "approver" && (
-        <>
-          <p className="gp-hint"><Text>Choose the reviewer who must decide before the request goes to purchasing.</Text></p>
-          <div className="gp-field">
-            <label htmlFor="setup-approver"><Text>Who approves purchases</Text></label>
-            <select id="setup-approver" value={answers.approver} onChange={(e) => setAnswers({ ...answers, approver: e.target.value })} required>
-              {approvers?.map((m) => (
+        <div className="gp-field">
+          <label htmlFor="setup-approver"><Text>Who approves purchases</Text></label>
+          <select id="setup-approver" value={answers.approver} onChange={(e) => setAnswers({ ...answers, approver: e.target.value })} required>
+            {approvers && approvers.length > 0 ? (
+              approvers.map((m) => (
                 <option key={m.userId} value={m.email}>
                   {m.email} ({m.role})
                 </option>
-              ))}
-            </select>
-          </div>
-          <div className="gp-callout">
-            <strong>{t("What {approver} receives", { approver: answers.approver })}</strong>
-            <span><Text>The request reference, item, cost and requester's notes, with a link to approve or reject.</Text></span>
-          </div>
-          {approval && (
-            <details className="gp-details">
-              <summary><Text>Preview the approval email</Text></summary>
-              <Message title={`${t(approval.title)} (${t(approval.via)})`} mail={approval} />
-            </details>
-          )}
+              ))
+            ) : (
+              <option value={answers.approver}>{answers.approver}</option>
+            )}
+          </select>
           <p className="gp-hint">
             <Text>Only this person can approve or reject, signed in to kymavo. A forwarded link does not work for anyone else. To add someone, invite them as an approver on the</Text>{" "}
             <a href="#/team"><Text>Team</Text></a> <Text>page.</Text>
           </p>
-        </>
-      )}
-      {step === "destinations" && (
-        <>
-          <div className="gp-field">
-            <label htmlFor="setup-purchasing"><Text>Send approved requests to (purchasing)</Text></label>
-            <input id="setup-purchasing" type="email" value={answers.purchasingEmail} onChange={(e) => setAnswers({ ...answers, purchasingEmail: e.target.value })} required maxLength={254} />
-          </div>
-          <fieldset className="gp-fieldset">
-            <legend><Text>Microsoft 365 (optional)</Text></legend>
-            <label className="gp-check">
-              <input type="checkbox" checked={answers.outlook ?? false} onChange={(e) => setAnswers({ ...answers, outlook: e.target.checked })} /> {t("Send the emails from our Outlook mailbox")}
-            </label>
-            <label className="gp-check">
-              <input type="checkbox" checked={answers.teams ?? false} onChange={(e) => setAnswers({ ...answers, teams: e.target.checked })} /> {t("Post a note in our Teams channel when a purchase is approved (reference and item only)")}
-            </label>
-            <p className="gp-hint">
-              <Text>Connect them in</Text> <a href="#/apps"><Text>Apps</Text></a><Text>. Turning on checks that they are connected.</Text> Your organization may need an administrator to
-              approve Outlook or the Teams Workflows app; that page says how.
-            </p>
-          </fieldset>
-        </>
-      )}
-      {step === "review" && (
-        <>
-          <p className="gp-callout">{t("New submissions will ask {approver} to approve or reject, signed in to kymavo.", { approver: answers.approver })}</p>
-          <ReviewTable
-            rows={[
-              { label: "Request list", value: answers.name, edit: edit("name", "Request list") },
-              { label: "Approver", value: answers.approver, edit: edit("approver", "Approver") },
-              { label: "Purchasing inbox", value: answers.purchasingEmail + (answers.teams ? t(" and a Teams note") : ""), edit: edit("destinations", "Purchasing inbox") },
-              { label: "Emails sent from", value: answers.outlook ? t("Your connected Outlook mailbox") : t("The mail server in this installation's settings"), edit: edit("destinations", "Emails sent from") },
-              { label: "If rejected, or no decision in a week", value: t("The employee is told") },
-            ]}
-          />
-          <MailNotice />
-          <p className="gp-hint">{t("The approval request carries a sign-in link and goes out through the email sender on Apps. A Teams note never approves anything.")}</p>
+        </div>
+        <div className="gp-callout">
+          <strong>{t("What {approver} receives", { approver: answers.approver })}</strong>
+          <span><Text>The request reference, item, cost and requester's notes, with a link to approve or reject.</Text></span>
+        </div>
+        {approval && (
           <details className="gp-details">
-            <summary><Text>Example messages</Text></summary>
-            <p>
-              <Text>Sample reference:</Text> <strong>{preview.reference}</strong>
-            </p>
-            {preview.messages.map((m) => (
-              <Message key={m.title} title={`${t(m.title)} (${t(m.via)})`} mail={m} />
-            ))}
-            {preview.teamsMessage && (
-              <>
-                <h3><Text>Note in your Teams channel, once approved</Text></h3>
-                <pre>{preview.teamsMessage}</pre>
-              </>
-            )}
+            <summary><Text>Preview the approval email</Text></summary>
+            <Message title={`${t(approval.title)} (${t(approval.via)})`} mail={approval} />
           </details>
-        </>
-      )}
-    </>,
-  );
+        )}
+        <div className="gp-field">
+          <label htmlFor="setup-purchasing"><Text>Send approved requests to (purchasing)</Text></label>
+          <input id="setup-purchasing" type="email" value={answers.purchasingEmail} onChange={(e) => setAnswers({ ...answers, purchasingEmail: e.target.value })} required maxLength={254} />
+        </div>
+        <fieldset className="gp-fieldset">
+          <legend><Text>Microsoft 365 (optional)</Text></legend>
+          <label className="gp-check">
+            <input type="checkbox" checked={answers.outlook ?? false} onChange={(e) => setAnswers({ ...answers, outlook: e.target.checked })} /> {t("Send the emails from our Outlook mailbox")}
+          </label>
+          <label className="gp-check">
+            <input type="checkbox" checked={answers.teams ?? false} onChange={(e) => setAnswers({ ...answers, teams: e.target.checked })} /> {t("Post a note in our Teams channel when a purchase is approved (reference and item only)")}
+          </label>
+        </fieldset>
+      </>
+    ),
+    connectExtra: (
+      <p className="gp-hint">
+        <Text>Connect them in</Text> <a href="#/apps"><Text>Apps</Text></a><Text>. Turning on checks that they are connected.</Text> Your organization may need an administrator to
+        approve Outlook or the Teams Workflows app; that page says how.
+      </p>
+    ),
+    testExtra: (
+      <details className="gp-details">
+        <summary><Text>Example messages</Text></summary>
+        <p>
+          <Text>Sample reference:</Text> <strong>{preview.reference}</strong>
+        </p>
+        {preview.messages.map((m) => (
+          <Message key={m.title} title={`${t(m.title)} (${t(m.via)})`} mail={m} />
+        ))}
+        {preview.teamsMessage && (
+          <>
+            <h3><Text>Note in your Teams channel, once approved</Text></h3>
+            <pre>{preview.teamsMessage}</pre>
+          </>
+        )}
+      </details>
+    ),
+    turnOnExtra: (
+      <>
+        <MailNotice />
+        <p className="gp-hint">{t("The approval request carries a sign-in link and goes out through the email sender on Apps. A Teams note never approves anything.")}</p>
+      </>
+    ),
+  });
 }
 
 const OUTCOME_TAG: Record<RequestKind, string> = { done: "ok", failed: "bad", waiting: "wait", sending: "", slow: "bad" };
