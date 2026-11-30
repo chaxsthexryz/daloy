@@ -1,10 +1,14 @@
+import "./ai-drawer.css";
+import { markText, stepEntry } from "@daloy/engine";
 import { useLanguage } from "./Language";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { AppMark } from "./AppMark";
 import { api, ApiError, type Workflow } from "./api";
+import { diffDraftSteps, type AiBadgeKind, type DiffSummaryRow } from "./lib/ai-diff";
 import type { Draft } from "./lib/graph";
 
 type DraftReply = { name: string; summary: string; definition: Draft };
-type Line = { who: "you" | "ai" | "error"; text: string };
+type Line = { who: "you" | "ai" | "error"; text: string; changes?: DiffSummaryRow[]; applied?: boolean; undone?: boolean };
 
 const noteKey = (id: string) => `daloy:ai-note:${id}`;
 const chatKey = (id: string) => `kymavo.editor.ai.${id}`;
@@ -33,7 +37,25 @@ function loadLines(workflowId: string): Line[] {
             (item.who === "you" || item.who === "ai" || item.who === "error") &&
             typeof item.text === "string"
           ) {
-            initial.push({ who: item.who, text: item.text });
+            const rawChanges = "changes" in item && Array.isArray(item.changes) ? (item.changes as unknown[]) : undefined;
+            const changes = rawChanges?.filter(
+              (c): c is DiffSummaryRow => {
+                if (!c || typeof c !== "object") return false;
+                const row = c as Record<string, unknown>;
+                return (
+                  typeof row.stepId === "string" &&
+                  typeof row.stepType === "string" &&
+                  typeof row.title === "string" &&
+                  (row.kind === "added" || row.kind === "changed") &&
+                  typeof row.detail === "string"
+                );
+              },
+            );
+            initial.push({
+              who: item.who,
+              text: item.text,
+              ...(changes && changes.length > 0 ? { changes } : {}),
+            });
           }
         }
       }
@@ -58,7 +80,14 @@ const appendLine = (lines: Line[], entry: Line): Line[] => [...lines, entry].sli
 function saveLines(workflowId: string, lines: Line[]): void {
   try {
     if (lines.length === 0) localStorage.removeItem(chatKey(workflowId));
-    else localStorage.setItem(chatKey(workflowId), JSON.stringify(lines.slice(-MAX_LINES)));
+    else {
+      const persisted = lines.slice(-MAX_LINES).map(({ who, text, changes }) => ({
+        who,
+        text,
+        ...(changes && changes.length > 0 ? { changes } : {}),
+      }));
+      localStorage.setItem(chatKey(workflowId), JSON.stringify(persisted));
+    }
   } catch {
     // ignore storage failures
   }
@@ -156,3 +185,246 @@ export function AskAi({ workflowId, draft, onApply }: { workflowId: string; draf
     </section>
   );
 }
+
+/** Floating bottom-right pill button that toggles the Ask kymavo drawer on the editor canvas. */
+export function AskKymavoPill({ open, onClick }: { open: boolean; onClick: () => void }) {
+  const { t } = useLanguage();
+  return (
+    <button type="button" className="a7-ask-pill" aria-expanded={open} aria-controls="a7-ai-drawer" onClick={onClick}>
+      <ChatBubbleIcon />
+      <span>{t("Ask kymavo")}</span>
+    </button>
+  );
+}
+
+/** Right-hand AI drawer for editing the active workflow in plain language (Doop frame 17). */
+export function AskKymavoDrawer({
+  workflowId,
+  draft,
+  canUndo,
+  testBusy = false,
+  onApply,
+  onUndo,
+  onTestRun,
+  onClearBadges,
+  onClose,
+}: {
+  workflowId: string;
+  draft: Draft;
+  canUndo: boolean;
+  testBusy?: boolean;
+  onApply: (next: Draft, badges: Record<string, AiBadgeKind>) => void;
+  onUndo: () => void;
+  onTestRun: () => void;
+  onClearBadges?: () => void;
+  onClose: () => void;
+}) {
+  const { t, language } = useLanguage();
+  const headingId = useId();
+  const logRef = useRef<HTMLOListElement>(null);
+  const [lines, setLines] = useState<Line[]>(() => loadLines(workflowId));
+  const [request, setRequest] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setLines(loadLines(workflowId));
+    setRequest("");
+  }, [workflowId]);
+
+  useEffect(() => {
+    saveLines(workflowId, lines);
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [workflowId, lines]);
+
+  const submitRequest = async () => {
+    const text = request.trim();
+    if (!text || busy) return;
+    const before = draft;
+    setLines((prev) => appendLine(prev, { who: "you", text }));
+    setRequest("");
+    setBusy(true);
+    try {
+      const current = before.steps.length > 0 || before.trigger.type !== "manual" ? before : undefined;
+      const reply = await api<DraftReply>("POST", "/ai/draft", { request: text, current });
+      const diff = diffDraftSteps(before, reply.definition, language);
+      onApply(reply.definition, diff.badges);
+      setLines((prev) =>
+        appendLine(
+          prev.map((entry) => (entry.applied ? { ...entry, applied: false } : entry)),
+          {
+            who: "ai",
+            text: reply.summary,
+            ...(diff.rows.length > 0 ? { changes: diff.rows } : {}),
+            applied: true,
+          },
+        ),
+      );
+    } catch (err) {
+      setLines((prev) => appendLine(prev, { who: "error", text: (err as Error).message }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    void submitRequest();
+  };
+
+  const clearChat = () => {
+    setLines([]);
+    saveLines(workflowId, []);
+    onClearBadges?.();
+  };
+
+  const handleUndo = (index: number) => {
+    onUndo();
+    setLines((prev) => prev.map((entry, idx) => (idx === index ? { ...entry, applied: false, undone: true } : entry)));
+  };
+
+  return (
+    <section className="a7-ai-drawer" id="a7-ai-drawer" aria-labelledby={headingId}>
+      <header className="a7-ai-head">
+        <div className="a7-ai-head-title">
+          <p className="a7-ai-kicker">{t("Changes this automation for you")}</p>
+          <h2 id={headingId}>{t("Ask kymavo")}</h2>
+        </div>
+        {lines.length > 0 && (
+          <button type="button" className="a7-ai-clear" onClick={clearChat} disabled={busy}>
+            {t("Clear chat")}
+          </button>
+        )}
+        <button
+          type="button"
+          className="a7-icon-btn"
+          aria-label={t("Close")}
+          onClick={(e) => {
+            const sheet = e.currentTarget.closest("dialog");
+            if (sheet) sheet.close();
+            else onClose();
+          }}
+        >
+          <CrossIcon />
+        </button>
+      </header>
+      <ol ref={logRef} className="a7-ai-log" aria-label={t("Conversation with the AI")}>
+        {lines.length === 0 && (
+          <li className="a7-ai-empty">{t("Describe what to add, change, or remove in this automation.")}</li>
+        )}
+        {lines.map((l, i) => {
+          if (l.who === "you") {
+            return (
+              <li key={i} className="a7-ai-bubble-you">
+                {l.text}
+              </li>
+            );
+          }
+          if (l.who === "error") {
+            return (
+              <li key={i} className="a7-ai-bubble-error" role="alert">
+                {l.text}
+              </li>
+            );
+          }
+          return (
+            <li key={i} className="a7-ai-turn">
+              <p className="a7-ai-summary">{l.text}</p>
+              {l.changes && l.changes.length > 0 && (
+                <ul className="a7-ai-diff-card" aria-label={t("Changes made")}>
+                  {l.changes.map((c) => {
+                    const entry = stepEntry(c.stepType);
+                    return (
+                      <li key={`${c.stepId}-${c.kind}`} className="a7-ai-diff-row">
+                        <AppMark decorative mark={entry.mark} name={markText(entry, language)} size={24} />
+                        <div className="a7-ai-diff-body">
+                          <div className="a7-ai-diff-title">{c.title}</div>
+                          <div className="a7-ai-diff-detail">{c.detail}</div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {l.applied && !l.undone && (
+                <p className="a7-ai-status">
+                  <span className="a7-ai-status-dot" aria-hidden="true" />
+                  <span>{t("Draft updated. Not live until you publish.")}</span>
+                </p>
+              )}
+              {l.undone && (
+                <p className="a7-ai-status">
+                  <span>{t("Undid the last AI change.")}</span>
+                </p>
+              )}
+              {l.applied && !l.undone && (
+                <div className="a7-ai-turn-actions">
+                  <button type="button" className="a7-ai-undo" disabled={busy || !canUndo} onClick={() => handleUndo(i)}>
+                    {t("Undo")}
+                  </button>
+                  <button
+                    type="button"
+                    className="a7-ai-test-btn"
+                    disabled={busy || testBusy || draft.steps.length === 0}
+                    onClick={onTestRun}
+                  >
+                    {t("Test run with these changes")}
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <form className="a7-ai-composer" onSubmit={send}>
+        <div className="a7-ai-input-wrap">
+          <label className="visually-hidden" htmlFor="a7-ai-input">
+            {t("Ask for a change, or ask how it works")}
+          </label>
+          <textarea
+            id="a7-ai-input"
+            rows={2}
+            value={request}
+            onChange={(e) => setRequest(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void submitRequest();
+              }
+            }}
+            maxLength={2000}
+            placeholder={t("Ask for a change, or ask how it works")}
+          />
+          <button
+            type="submit"
+            className="a7-ai-send"
+            aria-label={busy ? t("Thinking…") : t("Send")}
+            title={busy ? t("Thinking…") : t("Send")}
+            disabled={busy || !request.trim()}
+          >
+            <ArrowUpIcon />
+          </button>
+        </div>
+        <p className="a7-ai-helper">{t("Each change uses 1 AI action. You can undo anything kymavo changes.")}</p>
+      </form>
+    </section>
+  );
+}
+
+const ChatBubbleIcon = () => (
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+  </svg>
+);
+
+const ArrowUpIcon = () => (
+  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 19V5M5 12l7-7 7 7" />
+  </svg>
+);
+
+const CrossIcon = () => (
+  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);

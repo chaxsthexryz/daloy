@@ -1,0 +1,382 @@
+/* E3: Ask kymavo floating pill and right-hand AI drawer (Doop frames 12, 17). */
+
+.a7-editor .a7-ask-pill {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
+  white-space: nowrap;
+}
+
+.a7-editor .a7-ask-pill:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.a7-editor .a7-ask-pill[aria-expanded="true"] {
+  border: 1.5px solid var(--accent);
+  padding: 0 15.5px;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+@media (min-width: 1000px) {
+  .a7-canvas .a7-canvas-panel {
+    max-width: calc(100% - 172px);
+  }
+}
+
+@media (max-width: 999.98px) {
+  .a7-editor .a7-ask-pill {
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 20;
+    min-height: var(--target);
+  }
+}
+
+.a7-panel.a7-ai-panel {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.a7-editor .wk-sheet.a7-drawer-sheet.a7-ai-sheet {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.a7-ai-drawer {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.a7-ai-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-soft);
+  flex: none;
+}
+
+.a7-ai-head-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.a7-ai-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs, 13px);
+  line-height: 1.3;
+}
+
+.a7-editor .a7-ai-head-title h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.a7-editor .a7-ai-clear {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.a7-editor .a7-ai-clear:hover:not(:disabled) {
+  background: var(--sunken);
+  color: var(--text);
+}
+
+.a7-ai-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 18px 20px;
+  list-style: none;
+}
+
+.a7-ai-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.a7-ai-bubble-you {
+  align-self: flex-end;
+  max-width: 86%;
+  padding: 10px 14px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--accent-tint);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.a7-ai-bubble-error {
+  padding: 10px 12px;
+  border: 1px solid var(--a7-bad);
+  border-radius: 10px;
+  background: var(--a7-bad-bg);
+  color: var(--a7-bad);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.a7-ai-turn {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.a7-ai-summary {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.a7-ai-diff-card {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.a7-ai-diff-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+}
+
+.a7-ai-diff-row + .a7-ai-diff-row {
+  border-top: 1px solid var(--border-soft);
+}
+
+.a7-ai-diff-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.a7-ai-diff-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.a7-ai-diff-detail {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.a7-ai-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.a7-ai-status-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.a7-ai-turn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.a7-editor .a7-ai-undo {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.a7-editor .a7-ai-undo:hover:not(:disabled) {
+  background: var(--sunken);
+}
+
+.a7-editor .a7-ai-test-btn {
+  min-height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.a7-editor .a7-ai-test-btn:hover:not(:disabled) {
+  background: var(--accent-tint);
+  color: var(--accent-hover);
+}
+
+.a7-ai-composer {
+  flex: none;
+  padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border-soft);
+  background: var(--surface);
+}
+
+.a7-ai-input-wrap {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  transition: border-color var(--dur-fast) var(--ease);
+}
+
+.a7-ai-input-wrap:focus-within {
+  border-color: var(--accent);
+}
+
+.a7-editor .a7-ai-input-wrap textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  max-height: 140px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.a7-editor .a7-ai-send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.a7-editor .a7-ai-send:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
+
+.a7-editor .a7-ai-send:disabled {
+  background: var(--sunken);
+  color: var(--muted);
+}
+
+.a7-ai-helper {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+@media (max-width: 639.98px) {
+  .a7-ai-head,
+  .a7-ai-log {
+    padding-inline: 16px;
+  }
+
+  .a7-ai-composer {
+    padding: 12px 16px calc(14px + env(safe-area-inset-bottom));
+  }
+
+  .a7-editor .a7-ai-head .a7-icon-btn,
+  .a7-editor .a7-ai-clear,
+  .a7-editor .a7-ai-undo,
+  .a7-editor .a7-ai-test-btn {
+    min-height: var(--target);
+  }
+
+  .a7-editor .a7-ai-head .a7-icon-btn,
+  .a7-editor .a7-ai-send {
+    width: var(--target);
+    min-width: var(--target);
+    height: var(--target);
+    min-height: var(--target);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .a7-ai-input-wrap {
+    transition-duration: 0s;
+  }
+}

@@ -32,6 +32,7 @@ import { testState, type SampleResult } from "./lib/guide";
 import { parseSample, resolveTemplatePreview, variableGroups, type TemplateContext } from "./lib/variables";
 import { TemplateField } from "./TemplateField";
 import { VariablePicker } from "./VariablePicker";
+import { AskKymavoDrawer, AskKymavoPill } from "./AiDraft";
 
 const explainedKey = (id: string) => `daloy.explained.${id}`;
 const wasExplained = (id: string) => {
@@ -182,6 +183,8 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   const [showMoreActions, setShowMoreActions] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [testedStepView, setTestedStepView] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiBadges, setAiBadges] = useState<Record<string, "new" | "changed">>({});
 
   const reload = async () => {
     const w = await api<Loaded>("GET", `/workflows/${id}`);
@@ -341,6 +344,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
       chosen: chosen.get(n.id),
       openExits: openExits(draft, n.id),
       showHint: !selected && (draft.steps.length === 0 ? n.id === "trigger" : n.id === tailId),
+      aiBadge: aiBadges[n.id],
       onAdd: (on: string | undefined, at: Point) => setMenu(n.id === "trigger" ? { at } : { after: n.id, on, at }),
     },
   }));
@@ -358,7 +362,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
         });
       }
       if (c.type === "select" && c.selected) {
-        setSelected(c.id);
+        select(c.id);
       }
       if (c.type === "remove" && c.id !== "trigger") {
         update(removeStep(draft, c.id));
@@ -383,6 +387,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     act(publish ? "Publish" : "Save", async () => {
       const v = await api<{ version: number }>("POST", `/workflows/${id}/versions`, { definition: draft, publish });
       setDirty(false);
+      setAiBadges({});
       await reload();
       // Publishing also shows a lower-right toast, as in the Console Blocks mock (decision 0164).
       if (publish) pushToast({ message: t("Now live: {name}, version {version}.", { name: wf?.name ?? t("Automation"), version: v.version }), tone: "success" });
@@ -440,6 +445,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
           : "working";
   const select = (next: string | null) => {
     setSelected(next);
+    if (next) setAiOpen(false);
     setNoteOpen(false);
     setTestedStepView(false);
   };
@@ -887,7 +893,29 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     </>
   );
 
-  const drawerOpen = Boolean(selected && wide);
+  const drawerOpen = Boolean((selected || aiOpen) && wide);
+  const aiDrawer = (
+    <AskKymavoDrawer
+      workflowId={id}
+      draft={draft}
+      canUndo={history.past.length > 0}
+      testBusy={busy}
+      onApply={(next, badges) => {
+        update(next);
+        setAiBadges(badges);
+      }}
+      onUndo={() => {
+        stepHistory("undo");
+        setAiBadges({});
+      }}
+      onTestRun={() => void testRun()}
+      onClearBadges={() => setAiBadges({})}
+      onClose={() => {
+        setAiOpen(false);
+        setAiBadges({});
+      }}
+    />
+  );
 
   const bottomToolbar = (showZoom: boolean) => (
     <div className="a7-bottom-bar">
@@ -1035,18 +1063,36 @@ export function Editor({ id, from }: { id: string; from?: string }) {
               {bottomToolbar(false)}
             </div>
           )}
+          <AskKymavoPill
+            open={aiOpen}
+            onClick={() => {
+              if (aiOpen) {
+                setAiOpen(false);
+                setAiBadges({});
+              } else {
+                select(null);
+                setAiOpen(true);
+              }
+            }}
+          />
         </section>
         {drawerOpen && (
           <div className="a7-side">
-            <aside className="a7-panel" id="a7-panel" aria-label={t("Side panel")}>
-              {message && (
-                <p role={message.kind === "error" ? "alert" : "status"} className={`message ${message.kind}`}>
-                  {message.text}
-                </p>
-              )}
-              {inspector}
-              {drawerFoot(() => select(null))}
-            </aside>
+            {aiOpen && !selected ? (
+              <aside className="a7-panel a7-ai-panel" id="a7-panel" aria-label={t("Ask kymavo")}>
+                {aiDrawer}
+              </aside>
+            ) : (
+              <aside className="a7-panel" id="a7-panel" aria-label={t("Side panel")}>
+                {message && (
+                  <p role={message.kind === "error" ? "alert" : "status"} className={`message ${message.kind}`}>
+                    {message.text}
+                  </p>
+                )}
+                {inspector}
+                {drawerFoot(() => select(null))}
+              </aside>
+            )}
           </div>
         )}
       </div>
@@ -1054,6 +1100,18 @@ export function Editor({ id, from }: { id: string; from?: string }) {
         <Sheet className="a7-drawer-sheet" title={t(selected === "trigger" ? "Edit the trigger" : "Edit step")} onClose={() => select(null)}>
           {inspector}
           {drawerFoot((e) => e.currentTarget.closest("dialog")?.close())}
+        </Sheet>
+      )}
+      {!wide && aiOpen && !selected && (
+        <Sheet
+          className="a7-drawer-sheet a7-ai-sheet"
+          title={t("Ask kymavo")}
+          onClose={() => {
+            setAiOpen(false);
+            setAiBadges({});
+          }}
+        >
+          {aiDrawer}
         </Sheet>
       )}
       {menu && <AddMenu draft={draft} after={menu.after ? draft.steps.find((s) => s.id === menu.after) : undefined} on={menu.on} at={menu.at} onPick={addFromMenu} onClose={() => setMenu(null)} />}
