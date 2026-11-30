@@ -369,6 +369,23 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   const missingApp = new Map(apps.filter((a) => !a.connected).flatMap((a) => a.steps.map((s) => [s, a.label] as const)));
   const chosen = useMemo(() => chosenFor(draft, conns), [draft, conns]);
   const unconnected = useMemo(() => (connected ? unconnectedNodes(draft, connected, mailReady) : new Map<string, string>()), [draft, connected, mailReady]);
+  const step = draft.steps.find((s) => s.id === selected);
+  const shownRun = sample && sampleRun?.id === sample.runId ? sampleRun : null;
+  const stepLabelsMap = useMemo(() => new Map(draft.steps.map((s) => [s.id, stepLabel(s.type, language)])), [draft.steps, language]);
+  const triggerFields = draft.trigger.type === "form" || draft.trigger.type === "sub_workflow" ? (draft.trigger.config.fields ?? []) : undefined;
+  const stepGroups = useMemo(
+    () => (step ? variableGroups(insertables(draft, step.id), shownRun?.steps ?? [], parseSample(payload), upstreamIds(draft, step.id)) : []),
+    [draft, step, shownRun, payload],
+  );
+  const templateContext = useMemo<TemplateContext>(
+    () => ({
+      groups: stepGroups,
+      triggerType: draft.trigger.type,
+      triggerFields,
+      steps: draft.steps.map((s) => ({ id: s.id, label: stepLabel(s.type, language) })),
+    }),
+    [stepGroups, draft.trigger.type, triggerFields, draft.steps, language],
+  );
   const tailId = [...draft.steps].reverse().find((s) => !draft.edges.some((e) => e.from === s.id))?.id;
   const nodes = flow.nodes.map((n) => ({
     ...n,
@@ -504,7 +521,6 @@ export function Editor({ id, from }: { id: string; from?: string }) {
 
   if (!wf || !catalog) return <main className="page a7-loading">{message ? <p role="alert">{message.text}</p> : <p>{t("Loading…")}</p>}</main>;
 
-  const step = draft.steps.find((s) => s.id === selected);
   const test = testState(JSON.stringify(draft), sample, sample ? (sampleRun?.id === sample.runId ? sampleRun.state : null) : null);
   const closeExplain = () => {
     setShowExplain(false);
@@ -856,22 +872,6 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     </div>
   );
 
-  const shownRun = sample && sampleRun?.id === sample.runId ? sampleRun : null;
-  const stepLabelsMap = useMemo(() => new Map(draft.steps.map((s) => [s.id, stepLabel(s.type, language)])), [draft.steps, language]);
-  const triggerFields = draft.trigger.type === "form" || draft.trigger.type === "sub_workflow" ? (draft.trigger.config.fields ?? []) : undefined;
-  const stepGroups = useMemo(
-    () => (step ? variableGroups(insertables(draft, step.id), shownRun?.steps ?? [], parseSample(payload), upstreamIds(draft, step.id)) : []),
-    [draft, step, shownRun, payload],
-  );
-  const templateContext = useMemo<TemplateContext>(
-    () => ({
-      groups: stepGroups,
-      triggerType: draft.trigger.type,
-      triggerFields,
-      steps: draft.steps.map((s) => ({ id: s.id, label: stepLabel(s.type, language) })),
-    }),
-    [stepGroups, draft.trigger.type, triggerFields, draft.steps, language],
-  );
   // The drawer footer, pinned under the step's settings: Test this step (steps only) and Done.
   const drawerFoot = (done: (e: React.MouseEvent<HTMLButtonElement>) => void) => (
     <div className="a7-drawer-foot">
