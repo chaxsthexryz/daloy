@@ -20,18 +20,33 @@ function setValue(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
 export function VariablePicker({ groups, stale }: { groups: VariableGroup[]; stale: boolean }) {
   const { t } = useLanguage();
   const root = useRef<HTMLElement>(null);
-  const target = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const target = useRef<HTMLElement | null>(null);
   const [said, setSaid] = useState("");
 
   useEffect(() => {
     const panel = root.current?.closest(".a7-inspector");
     const remember = (e: Event) => {
       const el = e.target as HTMLElement;
-      if (el.matches(TARGET)) target.current = el as HTMLInputElement | HTMLTextAreaElement;
+      if (el.matches(TARGET)) target.current = el;
     };
     panel?.addEventListener("focusin", remember);
     return () => panel?.removeEventListener("focusin", remember);
   }, []);
+
+  const fieldName = (el: HTMLElement) => {
+    if (el.dataset.fieldLabel) return el.dataset.fieldLabel;
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      const text = el.labels?.[0]?.firstChild?.textContent?.trim();
+      if (text) return text;
+    }
+    const labelledBy = el.getAttribute("aria-labelledby");
+    if (labelledBy) {
+      const lbl = document.getElementById(labelledBy);
+      const text = lbl?.firstChild?.textContent?.trim() || lbl?.textContent?.trim();
+      if (text) return text;
+    }
+    return el.getAttribute("aria-label") || t("the field");
+  };
 
   const insert = (ref: string) => {
     const el = target.current;
@@ -42,11 +57,15 @@ export function VariablePicker({ groups, stale }: { groups: VariableGroup[]; sta
       );
       return;
     }
-    const { value, caret } = spliceAt(el.value, ref, el.selectionStart, el.selectionEnd);
-    setValue(el, value);
-    el.focus();
-    el.setSelectionRange(caret, caret);
-    setSaid(t("Inserted {reference} into {field}", { reference: ref, field: el.labels?.[0]?.firstChild?.textContent?.trim() || el.getAttribute("aria-label") || t("the field") }));
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+      const { value, caret } = spliceAt(el.value, ref, el.selectionStart, el.selectionEnd);
+      setValue(el, value);
+      el.focus();
+      el.setSelectionRange(caret, caret);
+    } else {
+      el.dispatchEvent(new CustomEvent("daloy-insert-var", { detail: { ref } }));
+    }
+    setSaid(t("Inserted {reference} into {field}", { reference: ref, field: fieldName(el) }));
   };
 
   return (

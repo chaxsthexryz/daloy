@@ -1,6 +1,8 @@
 import { conditionOpLabel, formatDuration } from "@daloy/engine";
 import { useLanguage } from "./Language";
 import { useId } from "react";
+import { TemplateField } from "./TemplateField";
+import type { TemplateContext } from "./lib/variables";
 
 /**
  * Renders a form from the JSON Schema that z.toJSONSchema() produces for a step config.
@@ -26,7 +28,7 @@ const LABELS: Record<string, string> = { amount: "Amount (pesos)", reference: "O
 const label = (key: string, schema?: JsonSchema) =>
   key === "to" && (schema?.description?.includes("Philippine mobile") || schema?.description?.includes("WhatsApp phone")) ? "Recipient phone" : (LABELS[key] ?? key.charAt(0).toUpperCase() + key.slice(1));
 
-export function SchemaForm({ schema, value, onChange }: { schema: JsonSchema; value: Obj; onChange: (v: Obj) => void }) {
+export function SchemaForm({ schema, value, onChange, templateContext }: { schema: JsonSchema; value: Obj; onChange: (v: Obj) => void; templateContext?: TemplateContext }) {
   return (
     <>
       {/* A list of objects (a menu's buttons) has no form yet; it is kept as saved, since onChange copies the whole value. */}
@@ -37,6 +39,7 @@ export function SchemaForm({ schema, value, onChange }: { schema: JsonSchema; va
           schema={s}
           required={schema.required?.includes(key) ?? false}
           value={value[key]}
+          templateContext={templateContext}
           onChange={(v) => {
             const next = { ...value };
             if (v === undefined) delete next[key];
@@ -49,7 +52,7 @@ export function SchemaForm({ schema, value, onChange }: { schema: JsonSchema; va
   );
 }
 
-function Field({ name, schema, required, value, onChange }: { name: string; schema: JsonSchema; required: boolean; value: unknown; onChange: (v: unknown) => void }) {
+function Field({ name, schema, required, value, onChange, templateContext }: { name: string; schema: JsonSchema; required: boolean; value: unknown; onChange: (v: unknown) => void; templateContext?: TemplateContext }) {
   const { t, language } = useLanguage();
   const id = useId();
   const text = (v: string) => onChange(v === "" && !required ? undefined : v);
@@ -58,7 +61,7 @@ function Field({ name, schema, required, value, onChange }: { name: string; sche
     return (
       <fieldset>
         <legend>{t(label(name))}</legend>
-        <SchemaForm schema={schema} value={(value as Obj) ?? {}} onChange={onChange} />
+        <SchemaForm schema={schema} value={(value as Obj) ?? {}} onChange={onChange} templateContext={templateContext} />
       </fieldset>
     );
   }
@@ -69,33 +72,55 @@ function Field({ name, schema, required, value, onChange }: { name: string; sche
     return <ListField name={name} value={Array.isArray(value) ? (value as string[]) : []} required={required} onChange={(next) => onChange(next.length === 0 && !required ? undefined : next)} />;
   }
 
-  let input;
+  const fieldTitle = t(label(name, schema));
+  const fieldLabelNode = (
+    <>
+      {fieldTitle}
+      {!required && <span className="muted">{t(" (optional)")}</span>}
+    </>
+  );
+  const stepLabels = templateContext?.steps ? new Map(templateContext.steps.filter((s) => s.label).map((s) => [s.id, s.label!])) : undefined;
   const durationHint =
     (name === "seconds" || name === "timeoutSeconds" || name === "offsetSeconds") && typeof value === "number" && Number.isFinite(value)
       ? formatDuration(Math.abs(value), language)
       : null;
+  const descId = durationHint || schema.description ? `${id}-desc` : undefined;
+
   if (schema.enum) {
-    input = (
-      <select id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value === "" && !required ? undefined : e.target.value)}>
-        {!required && <option value="">{t("(default)")}</option>}
-        {schema.enum.map((o) => (
-          <option key={o} value={o}>{name === "op" ? conditionOpLabel(o, language) : t(o)}</option>
-        ))}
-      </select>
+    return (
+      <div className="field">
+        <label htmlFor={id}>{fieldLabelNode}</label>
+        <select id={id} value={String(value ?? "")} aria-describedby={descId} onChange={(e) => onChange(e.target.value === "" && !required ? undefined : e.target.value)}>
+          {!required && <option value="">{t("(default)")}</option>}
+          {schema.enum.map((o) => (
+            <option key={o} value={o}>{name === "op" ? conditionOpLabel(o, language) : t(o)}</option>
+          ))}
+        </select>
+        {durationHint && <p id={descId} className="muted">{durationHint}</p>}
+        {schema.description && <p id={durationHint ? undefined : descId} className="muted">{t(schema.description)}</p>}
+      </div>
     );
-  } else if (schema.type === "integer" || schema.type === "number") {
-    input = (
-      <input
-        id={id}
-        type="number"
-        min={schema.minimum}
-        max={schema.maximum}
-        step={schema.type === "integer" ? 1 : "any"}
-        value={value === undefined ? "" : String(value)}
-        onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
-      />
+  }
+  if (schema.type === "integer" || schema.type === "number") {
+    return (
+      <div className="field">
+        <label htmlFor={id}>{fieldLabelNode}</label>
+        <input
+          id={id}
+          type="number"
+          min={schema.minimum}
+          max={schema.maximum}
+          step={schema.type === "integer" ? 1 : "any"}
+          aria-describedby={descId}
+          value={value === undefined ? "" : String(value)}
+          onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
+        />
+        {durationHint && <p id={descId} className="muted">{durationHint}</p>}
+        {schema.description && <p id={durationHint ? undefined : descId} className="muted">{t(schema.description)}</p>}
+      </div>
     );
-  } else if (schema.anyOf) {
+  }
+  if (schema.anyOf) {
     const acceptsArray = schema.anyOf.some((s) => s.type === "array");
     const parse = (v: string) => {
       if (acceptsArray && v.trim().startsWith("[")) {
@@ -111,21 +136,47 @@ function Field({ name, schema, required, value, onChange }: { name: string; sche
       return v.trim() !== "" && !Number.isNaN(Number(v)) ? Number(v) : v;
     };
     const shown = value === undefined || value === null ? "" : Array.isArray(value) ? JSON.stringify(value) : String(value);
-    input = <input id={id} data-variable-target value={shown} onChange={(e) => onChange(e.target.value === "" ? undefined : parse(e.target.value))} />;
-  } else if ((schema.maxLength ?? 0) > 2000) {
-    input = <textarea id={id} data-variable-target rows={4} required={required} maxLength={schema.maxLength} value={String(value ?? "")} onChange={(e) => text(e.target.value)} />;
-  } else {
-    input = <input id={id} data-variable-target required={required} maxLength={schema.maxLength} value={String(value ?? "")} onChange={(e) => text(e.target.value)} />;
+    return (
+      <div className="field">
+        <TemplateField
+          id={id}
+          label={fieldLabelNode}
+          fieldLabel={fieldTitle}
+          value={shown}
+          onChange={(v) => onChange(v === "" ? undefined : parse(v))}
+          aria-describedby={descId}
+          groups={templateContext?.groups}
+          triggerType={templateContext?.triggerType}
+          triggerFields={templateContext?.triggerFields}
+          stepLabels={stepLabels}
+        />
+        {durationHint && <p id={descId} className="muted">{durationHint}</p>}
+        {schema.description && <p id={durationHint ? undefined : descId} className="muted">{t(schema.description)}</p>}
+      </div>
+    );
   }
+
+  const multiline = (schema.maxLength ?? 0) > 2000;
   return (
     <div className="field">
-      <label htmlFor={id}>
-        {t(label(name, schema))}
-        {!required && <span className="muted">{t(" (optional)")}</span>}
-      </label>
-      {input}
-      {durationHint && <p className="muted">{durationHint}</p>}
-      {schema.description && <p className="muted">{t(schema.description)}</p>}
+      <TemplateField
+        id={id}
+        label={fieldLabelNode}
+        fieldLabel={fieldTitle}
+        multiline={multiline}
+        rows={multiline ? 4 : undefined}
+        required={required}
+        maxLength={schema.maxLength}
+        value={String(value ?? "")}
+        onChange={text}
+        aria-describedby={descId}
+        groups={templateContext?.groups}
+        triggerType={templateContext?.triggerType}
+        triggerFields={templateContext?.triggerFields}
+        stepLabels={stepLabels}
+      />
+      {durationHint && <p id={descId} className="muted">{durationHint}</p>}
+      {schema.description && <p id={durationHint ? undefined : descId} className="muted">{t(schema.description)}</p>}
     </div>
   );
 }

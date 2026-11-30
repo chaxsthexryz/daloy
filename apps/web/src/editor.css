@@ -145,7 +145,6 @@
 .a7-kicker { margin: 0; color: var(--accent); }
 .a7-editor .a7-delete { min-height: 32px; padding: 0 6px; border: 0; background: transparent; color: var(--muted); font-weight: 400; }
 .a7-editor .a7-delete:hover:not(:disabled) { background: var(--a7-bad-bg); color: var(--a7-bad); }
-.a7-lead { margin: -8px 0 0; color: var(--muted); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
 .a7-warn-note { margin: 0; padding: 8px 12px; border: 1px solid var(--a7-warn-line); border-radius: 10px; color: var(--text); font-size: 13px; }
 .a7-group { display: flex; flex-direction: column; gap: 8px; padding-top: 16px; border-top: 1px solid var(--border-soft); }
 .a7-group .hint { margin: 0; font-size: var(--text-xs, 13px); overflow-wrap: anywhere; }
@@ -281,7 +280,6 @@
 .a7-list .a7-list-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--muted); font-size: var(--text-xs, 13px); font-style: italic; font-weight: 400; }
 .a7-list .a7-list-note { order: 1; flex-basis: 100%; }
 .a7-list button .app-mark { order: -2; align-self: center; }
-.a7-describe { margin: 4px 0 12px; }
 .a7-node-row .node-id { flex: 0 1 84px; max-width: 84px; text-align: right; font-family: var(--font-mono); font-size: var(--text-xs, 13px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .a7-node > .node-id { font-family: var(--font-mono); font-size: var(--text-xs, 13px); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .a7-more-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
@@ -363,8 +361,6 @@
 .a7-drawer-kicker { margin: 0; color: var(--muted); font-size: var(--text-xs, 13px); font-weight: 500; line-height: 16px; }
 .a7-drawer-kicker.a7-when { color: var(--accent); font-weight: 600; }
 .a7-editor .a7-drawer-title h2 { font-size: 17px; line-height: 23px; overflow-wrap: anywhere; }
-.a7-drawer-head + .a7-lead { margin: 0; }
-.a7-step-id { font-family: var(--font-mono); font-size: var(--text-xs, 12px); }
 .a7-rows { display: flex; flex-direction: column; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--surface); }
 .a7-rows:empty { display: none; }
 .a7-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 54px; padding: 10px 16px; }
@@ -399,3 +395,107 @@
 }
 @keyframes a7-drawer-in { from { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .a7-editor .wk-sheet.a7-drawer-sheet { animation: none; } }
+
+/* E2: Data chips, + Insert data popover, Delay segmented editor, Message preview, Trigger field list, Step test banner */
+.a7-foot-note { margin-right: auto; color: var(--muted); font-size: var(--text-xs, 12px); line-height: 16px; }
+.a7-field-label { color: var(--a7-label); font-size: var(--text-xs, 13px); font-weight: 600; }
+
+/* TemplateField + inline chips */
+.a7-template-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.a7-field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.a7-field-head > label { margin: 0; cursor: text; }
+.a7-editor .a7-insert-trigger { min-height: 26px; padding: 2px 10px; border: 1px solid var(--border-soft); border-radius: 7px; background: var(--surface); color: var(--a7-label); font-size: 12px; font-weight: 600; }
+.a7-editor .a7-insert-trigger:hover:not(:disabled) { border-color: var(--border); background: var(--sunken); color: var(--text); }
+.a7-template-input { width: 100%; min-width: 0; min-height: 38px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease); }
+.a7-template-input.is-multiline { min-height: 6.5rem; padding: 8px 12px; }
+.a7-template-input:focus, .a7-template-input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
+.a7-template-input:empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
+.a7-data-chip { display: inline-flex; align-items: center; gap: 3px; vertical-align: baseline; margin: 1px 2px; padding: 1px 7px; border-radius: 6px; background: var(--accent-tint); color: var(--a7-chip); font-size: 12.5px; font-weight: 600; line-height: 18px; user-select: none; }
+.a7-editor .a7-data-chip-x { display: inline-flex; align-items: center; justify-content: center; width: 16px; min-width: 16px; height: 16px; min-height: 16px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: currentColor; font-size: 13px; font-weight: 600; line-height: 1; opacity: 0.6; }
+.a7-editor .a7-data-chip-x:hover:not(:disabled) { opacity: 1; background: color-mix(in srgb, var(--a7-chip) 15%, transparent); color: var(--a7-chip); }
+
+/* + Insert data searchable popover */
+.a7-insert-dialog { width: min(340px, calc(100vw - 16px)); }
+.a7-insert-popover { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.a7-insert-search { min-height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; }
+.a7-insert-groups { display: flex; flex-direction: column; gap: 10px; max-height: min(44dvh, 320px); overflow-y: auto; }
+.a7-insert-group h4 { margin: 0 0 4px; padding: 0 6px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.a7-insert-group ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.a7-editor .a7-insert-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 34px; padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--text); font-size: 13px; font-weight: 500; text-align: left; white-space: normal; }
+.a7-editor .a7-insert-item.is-active, .a7-editor .a7-insert-item:hover:not(:disabled) { background: var(--accent-tint); color: var(--a7-chip); }
+.a7-insert-name { flex: none; font-weight: 600; }
+.a7-insert-preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; font-weight: 400; }
+.a7-editor .a7-insert-item.is-active .a7-insert-preview { color: var(--a7-chip); opacity: 0.85; }
+
+/* Frame 13: Trigger form fields list card + embed card */
+.a7-trigger-panel { display: flex; flex-direction: column; gap: 14px; }
+.a7-trigger-fields { display: flex; flex-direction: column; gap: 8px; }
+.a7-trigger-fields-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--text-xs, 13px); }
+.a7-field-row + .a7-field-row { border-top: 1px solid var(--border-soft); }
+.a7-editor .a7-field-summary { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 0; background: transparent; text-align: left; font-weight: 500; }
+.a7-editor .a7-field-summary:hover:not(:disabled) { background: var(--sunken); }
+.a7-field-row:first-child .a7-field-summary { border-radius: 12px 12px 0 0; }
+.a7-field-row:last-child .a7-field-summary { border-radius: 0 0 12px 12px; }
+.a7-field-row:only-child .a7-field-summary { border-radius: 12px; }
+.a7-field-summary-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 14px; }
+.a7-field-badge { flex: none; padding: 2px 7px; border-radius: 6px; background: var(--sunken); color: var(--muted); font-size: 11px; font-weight: 600; }
+.a7-field-type { flex: none; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.a7-field-edit { display: flex; flex-direction: column; gap: 8px; padding: 0 14px 12px; border-top: 1px solid var(--border-soft); padding-top: 10px; background: var(--sunken); }
+.a7-field-edit-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.a7-embed-card { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 16px; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--sunken); }
+.a7-embed-copy { display: flex; flex-direction: column; gap: 3px; flex: 1 1 180px; min-width: 0; font-size: 13px; }
+.a7-embed-copy p { margin: 0; font-size: 12.5px; }
+.a7-embed-copy a { font-size: 12.5px; }
+.a7-embed-action { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+
+/* Frame 14: Messaging destination & live preview card */
+.a7-msg-preview-wrap { display: flex; flex-direction: column; gap: 12px; }
+.a7-dest-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); }
+.a7-dest-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.a7-editor .a7-dest-card a.a7-sm { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-size: 12px; font-weight: 600; text-decoration: none; }
+.a7-msg-preview { display: flex; flex-direction: column; gap: 6px; }
+.a7-msg-preview-card { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--sunken); font-size: 13px; line-height: 1.45; }
+.a7-msg-preview-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.a7-msg-preview-body strong { font-size: 13px; }
+.a7-msg-preview-meta { margin: 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.a7-msg-preview-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+
+/* Frame 15: Delay segmented toggle, WHAT THIS MEANS & tip */
+.a7-delay-wrap { display: flex; flex-direction: column; gap: 14px; }
+.a7-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--sunken); }
+.a7-editor .a7-seg button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; white-space: normal; }
+.a7-editor .a7-seg button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.a7-delay-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 8px; }
+.a7-delay-row.a7-delay-offset { grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1fr); }
+.a7-means-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 10px; background: var(--sunken); }
+.a7-means-card h4 { margin: 0; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.a7-means-card p { margin: 0; color: var(--text); font-size: 13px; line-height: 1.45; }
+.a7-tip-card { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); font-size: 13px; line-height: 1.45; color: var(--muted); }
+.a7-tip-card p { margin: 0; }
+.a7-tip-icon { display: grid; place-items: center; flex: none; width: 18px; height: 18px; margin-top: 2px; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); font-size: 11px; font-weight: 700; }
+
+/* Frame 23: Inline step test result banner & email/message card */
+.a7-test-result { display: flex; flex-direction: column; gap: 12px; }
+.a7-test-banner { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 10px; font-size: 13px; line-height: 1.4; }
+.a7-test-banner[data-state="passed"] { background: var(--a7-ok-bg); color: var(--a7-ok); border: 1px solid color-mix(in srgb, var(--a7-ok) 25%, transparent); }
+.a7-test-banner[data-state="failed"] { background: var(--a7-bad-bg); color: var(--a7-bad); border: 1px solid color-mix(in srgb, var(--a7-bad) 25%, transparent); }
+.a7-test-banner[data-state="running"] { background: var(--accent-tint); color: var(--a7-chip); }
+.a7-test-banner strong { display: block; font-size: 13.5px; }
+.a7-test-banner p { margin: 2px 0 0; opacity: 0.92; }
+.a7-test-mark { font-weight: 700; font-size: 14px; line-height: 1.3; }
+.a7-test-preview { display: flex; flex-direction: column; gap: 6px; }
+.a7-test-preview-title { margin: 0; font-size: 13px; font-weight: 600; color: var(--text); }
+.a7-test-email-card { border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); overflow: hidden; font-size: 13px; }
+.a7-test-email-row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border-soft); }
+.a7-test-email-row span { color: var(--muted); }
+.a7-test-email-row strong { font-weight: 500; overflow-wrap: anywhere; }
+.a7-test-email-body { padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; color: var(--text); }
+
+@media (max-width: 599.98px) {
+  .a7-editor :is(.a7-insert-trigger, .a7-insert-item, .a7-seg button, .a7-field-summary) { min-height: var(--target); }
+  .a7-delay-row.a7-delay-offset { grid-template-columns: 1fr 1fr; }
+  .a7-delay-row.a7-delay-offset > input { grid-column: 1 / -1; }
+}
+@media (pointer: coarse) {
+  .a7-editor .a7-insert-item, .a7-editor .a7-insert-trigger { min-height: var(--target); }
+}

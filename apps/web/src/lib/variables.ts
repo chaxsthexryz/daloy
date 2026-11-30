@@ -97,3 +97,106 @@ export function variableGroups(refs: string[], attempts: StepRun[], triggerSampl
   for (const g of groups.values()) for (const p of paths(g, 40)) add(g, `{{${root(g)}.${p.path}}}`, p.path, p.preview);
   return [...groups.values()];
 }
+
+export type TemplatePart =
+  | { kind: "text"; text: string }
+  | { kind: "token"; ref: string; label: string; preview?: string };
+
+export type TemplateContext = {
+  groups?: readonly VariableGroup[];
+  triggerType?: string;
+  triggerFields?: readonly { name: string; label: string }[];
+  steps?: readonly { id: string; label?: string }[];
+};
+
+const TEMPLATE_TOKEN = /\{\{([^{}]+)\}\}/g;
+
+/** Turns a technical key like `email_address` or `customerName` into `"Email address"` or `"Customer name"`. */
+export function humanizeVariableKey(key: string): string {
+  const words = key
+    .replace(/\./g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+  if (!words) return key;
+  return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase();
+}
+
+/** Finds a human label and optional sample preview for a `{{...}}` template reference. */
+export function tokenLabel(refOrInner: string, context?: TemplateContext): { label: string; preview?: string } {
+  const inner = refOrInner.startsWith("{{") && refOrInner.endsWith("}}") ? refOrInner.slice(2, -2).trim() : refOrInner.trim();
+  const normalizedRef = `{{${inner}}}`;
+  let preview: string | undefined;
+  if (context?.groups) {
+    for (const g of context.groups) {
+      const hit = g.items.find((item) => item.ref === normalizedRef);
+      if (hit) {
+        preview = hit.preview;
+        break;
+      }
+    }
+  }
+
+  if (inner.startsWith("trigger.")) {
+    const path = inner.slice("trigger.".length);
+    const field = context?.triggerFields?.find((f) => f.name === path);
+    const label = field?.label.trim() ? field.label.trim() : humanizeVariableKey(path);
+    return { label, ...(preview !== undefined && { preview }) };
+  }
+
+  const stepMatch = /^steps\.([^.]+)\.output(?:\.(.+))?$/.exec(inner);
+  if (stepMatch) {
+    const stepId = stepMatch[1]!;
+    const path = stepMatch[2];
+    if (path) {
+      return { label: humanizeVariableKey(path), ...(preview !== undefined && { preview }) };
+    }
+    const stepLabel = context?.steps?.find((s) => s.id === stepId)?.label?.trim();
+    return { label: stepLabel || humanizeVariableKey(stepId), ...(preview !== undefined && { preview }) };
+  }
+
+  if (inner.startsWith("secrets.")) {
+    return { label: inner.slice("secrets.".length), ...(preview !== undefined && { preview }) };
+  }
+
+  return { label: humanizeVariableKey(inner), ...(preview !== undefined && { preview }) };
+}
+
+/** Splits a template string on `{{...}}` into alternating text and human-labelled token parts. */
+export function parseTemplateParts(text: string, context?: TemplateContext): TemplatePart[] {
+  if (!text) return [];
+  const parts: TemplatePart[] = [];
+  let last = 0;
+  for (const match of text.matchAll(TEMPLATE_TOKEN)) {
+    const index = match.index ?? 0;
+    if (index > last) {
+      parts.push({ kind: "text", text: text.slice(last, index) });
+    }
+    const ref = match[0];
+    const info = tokenLabel(match[1] ?? "", context);
+    parts.push({ kind: "token", ref, label: info.label, ...(info.preview !== undefined && { preview: info.preview }) });
+    last = index + ref.length;
+  }
+  if (last < text.length) {
+    parts.push({ kind: "text", text: text.slice(last) });
+  }
+  return parts;
+}
+
+/** Resolves a template string against available sample previews, falling back to `[Label]` when unsampled. */
+export function resolveTemplatePreview(template: string, context?: TemplateContext): { text: string; usedSample: boolean } {
+  const parts = parseTemplateParts(template, context);
+  let usedSample = false;
+  const text = parts
+    .map((part) => {
+      if (part.kind === "text") return part.text;
+      if (part.preview !== undefined) {
+        usedSample = true;
+        return part.preview;
+      }
+      return `[${part.label}]`;
+    })
+    .join("");
+  return { text, usedSample };
+}
