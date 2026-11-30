@@ -22,7 +22,7 @@ export const usePhone = () => useMedia(PHONE);
  * A modal dialog: a centered card on a desktop, a bottom sheet on a phone (styles in workspace.css). It uses the native
  * <dialog> so focus stays inside, Escape closes it and focus returns to the button that opened it.
  */
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, className, onClose, children }: { title: string; className?: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId(); // a sheet can open over another sheet, so the title id must be unique
   useEffect(() => {
@@ -32,7 +32,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <dialog
       ref={ref}
-      className="wk-sheet motion-dialog"
+      className={`wk-sheet motion-dialog${className ? ` ${className}` : ""}`}
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current.close()}

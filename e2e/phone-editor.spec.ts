@@ -7,6 +7,7 @@ async function draftFlow(page: Page) {
   await page.getByLabel("Email").fill(`r4-${Date.now()}@test.local`);
   await page.getByLabel("Password").fill("e2e test password 1");
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   const wf = await (await page.request.post("/workflows", { data: { name: "Phone editor", slug: `phone-${Date.now()}` } })).json();
   const definition = {

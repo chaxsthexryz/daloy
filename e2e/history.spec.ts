@@ -10,6 +10,8 @@ test("open the run history, diff two versions and roll back", async ({ page }) =
   await page.getByLabel("Email").fill(`history-${Date.now()}@test.local`);
   await page.getByLabel("Password").fill("e2e test password 1");
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   await page.goto("/#/new");
   await page.getByLabel("Name").fill("History");
   await page.getByRole("button", { name: "Create" }).click();
@@ -38,7 +40,7 @@ test("open the run history, diff two versions and roll back", async ({ page }) =
   await expect(page.locator(".run")).toContainText("condition_1 → true");
 
   // The run list links back to the same run.
-  // The head's Activity button (the breadcrumb's Activity link comes first) opens this automation's activity.
+  // The head's Activity button opens this automation's activity.
   await page.getByRole("main").getByRole("link", { name: "Activity" }).last().click();
   await expect(page.getByRole("table")).toContainText("Real run");
   await page.getByLabel("Status").selectOption("test");

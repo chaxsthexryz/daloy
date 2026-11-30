@@ -7,6 +7,7 @@ test("click a variable to insert it at the cursor, upstream only, with a preview
   await page.getByLabel("Email").fill(`e3-${Date.now()}@test.local`);
   await page.getByLabel("Password").fill("e2e test password 1");
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   const wf = await (await page.request.post("/workflows", { data: { name: "Picker", slug: `picker-${Date.now()}` } })).json();
   const definition = {
@@ -57,7 +58,7 @@ test("click a variable to insert it at the cursor, upstream only, with a preview
   await expect(text).toHaveValue(/\{\{trigger\.email\}\}/);
 
   // The last test's sample output shows next to each earlier step's fields.
-  await page.getByRole("region", { name: "Test this step" }).getByRole("button", { name: "Test this step" }).click();
+  await page.getByRole("button", { name: "Test this step", exact: true }).click();
   await expect(picker.getByRole("group", { name: "From read" }).locator(".a7-var-preview").first()).toBeVisible({ timeout: 30_000 });
 
   // The phone sheet works the same way.

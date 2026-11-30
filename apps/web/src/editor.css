@@ -36,9 +36,6 @@
 /* Header */
 .a7-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 28px 14px; background: var(--surface); border-bottom: 1px solid var(--border-soft); }
 .a7-head-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.a7-crumb { margin: 0; color: var(--muted); font-size: 13px; }
-.a7-crumb a { color: inherit; text-decoration: none; }
-.a7-crumb a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .a7-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .a7-title h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 32px; }
 .a7-chip { padding: 3px 10px; border: 1px dashed var(--a7-line); border-radius: 999px; background: var(--sunken); color: var(--a7-label); font-size: var(--text-xs, 13px); font-weight: 600; transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
@@ -133,7 +130,9 @@
 
 /* Panel */
 .a7-panel { display: flex; flex-direction: column; gap: 20px; padding: 22px 24px; border-top: 1px solid var(--border-soft); background: var(--surface); }
-.a7-panel > * + :is(.a7-checks, .a7-ai, .a7-test, .a7-test-settings) { padding-top: 20px; border-top: 1px solid var(--border-soft); }
+.a7-panel > * + :is(.a7-checks, .a7-ai) { padding-top: 20px; border-top: 1px solid var(--border-soft); }
+/* Test settings, the run result and live logs are list cards, like the Settings page. */
+.a7-panel > :is(.a7-test, .a7-test-settings, .a7-live-logs) { padding: 14px 16px; border: 1px solid var(--border-soft); border-radius: 12px; }
 .a7-test-settings > :not(summary) { margin-top: 12px; }
 .a7-test-settings summary { min-height: 32px; font-size: 14px; font-weight: 600; line-height: 32px; cursor: pointer; }
 .a7-editor .a7-close { min-height: 32px; padding: 0 8px; border: 0; background: transparent; box-shadow: none; color: var(--muted); font-weight: 400; }
@@ -198,7 +197,10 @@
 
 @media (min-width: 1000px) {
   .a7-editor { height: 100dvh; min-height: 0; }
-  .a7-body { grid-template-columns: minmax(0, 1fr) 340px; }
+  /* The console shell lets a page grow with its content; the editor instead fills the window (minus the shell's 10px frame
+     padding and 1px border each side), so the canvas fills it and the side panel scrolls on its own with its footer pinned. */
+  .console-shell .shell-frame > .a7-editor { flex: none; height: calc(100dvh - 22px); }
+  .a7-body { grid-template-columns: minmax(0, 1fr) 360px; }
   .a7-canvas { min-height: 0; }
   .a7-body:has(> .a7-side[data-folded]) { grid-template-columns: minmax(0, 1fr) 44px; }
   .a7-side { position: relative; display: flex; min-height: 0; border-left: 1px solid var(--border-soft); background: var(--surface); }
@@ -207,11 +209,8 @@
   .a7-editor .a7-fold { display: grid; place-items: center; position: absolute; top: 18px; left: -16px; z-index: 6; width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--a7-label); font-size: 18px; line-height: 1; }
   .a7-side[data-folded] .a7-fold { left: 5px; }
 }
-@media (min-width: 1000px) and (max-width: 1359.98px) {
-  .a7-body { grid-template-columns: minmax(0, 1fr) 312px; }
-}
-@media (min-width: 1400px) {
-  .a7-body { grid-template-columns: minmax(0, 1fr) 380px; }
+@media (min-width: 1280px) {
+  .a7-body { grid-template-columns: minmax(0, 1fr) 420px; }
   .a7-body:has(> .a7-side[data-folded]) { grid-template-columns: minmax(0, 1fr) 44px; }
 }
 @media (max-width: 599.98px) {
@@ -229,7 +228,8 @@
 /* R4: undo and redo, move buttons, the add menu, the plus on a connection and Connect to. */
 .a7-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .a7-undo { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.a7-editor .a7-undo button { min-height: 30px; padding: 0 12px; }
+.a7-undo-pair { display: inline-flex; flex: none; gap: 2px; padding: 3px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow-card); }
+.a7-editor .a7-undo-pair .a7-icon-btn { width: 30px; min-width: 30px; height: 30px; min-height: 30px; border-radius: 7px; color: var(--a7-label); }
 .a7-note { color: var(--muted); font-size: var(--text-xs, 13px); overflow-wrap: anywhere; }
 .a7-list > li { display: flex; align-items: stretch; gap: 6px; }
 .a7-list > li > button:first-child { flex: 1; min-width: 0; }
@@ -339,7 +339,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .a7-live-bar[data-state="working"] .a7-live-dot { animation: a7-live-pulse var(--dur-pulse, 1600ms) ease-in-out infinite; }
 }
-.a7-panel > * + .a7-live-logs { padding-top: 20px; border-top: 1px solid var(--border-soft); }
+
 .a7-live-logs h2 { font-size: 16px; margin-bottom: 10px; }
 .a7-live-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .a7-live-list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--sunken); }
@@ -352,3 +352,53 @@
 .share-copy { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
 .share-copy label { flex: 1 1 240px; display: grid; gap: 4px; min-width: 0; }
 .share-copy input, .share-copy textarea { width: 100%; font-family: var(--font-mono); font-size: var(--text-xs, 13px); }
+
+/* Drawer (Doop editor frames 12 to 16): an icon header, the step's settings as one list card, and a footer pinned to the bottom. */
+.a7-editor .a7-icon-btn { display: grid; place-items: center; flex: none; width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--muted); }
+.a7-editor .a7-icon-btn:hover:not(:disabled) { background: var(--sunken); color: var(--text); }
+.a7-editor .a7-actions .a7-icon-btn { width: 36px; height: 36px; }
+.a7-editor :is(.a7-play, .a7-sm) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.a7-editor .a7-sm { align-self: flex-start; min-height: 30px; padding: 0 11px; border-radius: 7px; background: var(--surface); font-weight: 500; }
+.a7-drawer-head { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border-soft); }
+.a7-drawer-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--sunken); }
+.a7-drawer-icon[data-tint] { border-color: transparent; background: var(--accent-tint); }
+.a7-drawer-title { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.a7-drawer-kicker { margin: 0; color: var(--muted); font-size: var(--text-xs, 13px); font-weight: 500; line-height: 16px; }
+.a7-drawer-kicker.a7-when { color: var(--accent); font-weight: 600; }
+.a7-editor .a7-drawer-title h2 { font-size: 17px; line-height: 23px; overflow-wrap: anywhere; }
+.a7-drawer-head + .a7-lead { margin: 0; }
+.a7-step-id { font-family: var(--font-mono); font-size: var(--text-xs, 12px); }
+.a7-rows { display: flex; flex-direction: column; border: 1px solid var(--border-soft); border-radius: 12px; background: var(--surface); }
+.a7-rows:empty { display: none; }
+.a7-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 54px; padding: 10px 16px; }
+.a7-row + .a7-row { border-top: 1px solid var(--border-soft); }
+.a7-editor .a7-row > label, .a7-row-label { flex: 1 1 8rem; margin: 0; color: var(--text); font-size: 14px; font-weight: 500; }
+.a7-editor select.a7-pill { flex: none; width: auto; max-width: 100%; min-height: 30px; padding-block: 0; border-color: var(--border-soft); background-color: var(--sunken); font-size: 13px; }
+.a7-row-hint { flex-basis: 100%; margin: 0; color: var(--muted); font-size: var(--text-xs, 12px); line-height: 17px; overflow-wrap: anywhere; }
+.a7-row-stack { flex-direction: column; align-items: stretch; }
+.a7-row-stack textarea { width: 100%; }
+.a7-drawer-foot { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 0 -24px -22px; padding: 14px 24px; border-top: 1px solid var(--border-soft); background: var(--surface); }
+.a7-drawer-foot .a7-play { margin-right: auto; }
+/* Sticky offsets count from the panel's padding edge; -22px (the panel's bottom padding) puts the footer on the panel's edge. */
+.a7-panel > .a7-drawer-foot { bottom: -22px; }
+@media (max-width: 599.98px) {
+  .a7-drawer-foot { margin-inline: -16px; padding-inline: 16px; }
+  .a7-editor :is(.a7-icon-btn, .a7-sm, .a7-drawer-foot button) { min-height: var(--target); }
+  .a7-editor .a7-undo-pair .a7-icon-btn { width: var(--target); min-width: var(--target); height: var(--target); min-height: var(--target); }
+  .a7-editor .a7-icon-btn { width: var(--target); }
+}
+
+/* Under 1000px the selected step opens over the canvas: a drawer from the right, full screen on a phone. */
+@media (max-width: 999.98px) {
+  .a7-editor .wk-sheet.a7-drawer-sheet { position: fixed; inset: 0 0 0 auto; display: flex; flex-direction: column; gap: 20px; width: min(440px, 100vw); max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 20px 24px 0; border-radius: 0; overflow-y: auto; animation: a7-drawer-in var(--dur-base) var(--ease); }
+  /* The dialog keeps its title for screen readers; the drawer header shows the same thing. */
+  .a7-editor .a7-drawer-sheet > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .a7-editor .a7-drawer-sheet .wk-sheet-grip { display: none; }
+  .a7-drawer-sheet .a7-drawer-foot { margin: auto -24px 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 639.98px) {
+  .a7-editor .wk-sheet.a7-drawer-sheet { width: 100vw; padding: 16px 16px 0; }
+  .a7-drawer-sheet .a7-drawer-foot { margin-inline: -16px; padding-inline: 16px; }
+}
+@keyframes a7-drawer-in { from { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .a7-editor .wk-sheet.a7-drawer-sheet { animation: none; } }

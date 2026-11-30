@@ -33,7 +33,7 @@ export function BusinessPage({
 
   return (
     <main className="page act">
-      <PageHead crumbs={[]} title={t(TITLES[tab].title)} sub={t(TITLES[tab].sub)} />
+      <PageHead title={t(TITLES[tab].title)} sub={t(TITLES[tab].sub)} />
       {tab === "details" && <BusinessSetupPage embedded />}
       {tab === "knowledge" && <KnowledgePage embedded />}
       {tab === "apps" && <AppsPage embedded outcome={outcome} initialApp={initialApp} />}

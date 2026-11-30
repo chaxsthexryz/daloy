@@ -206,4 +206,14 @@ export const editorTranslations: Record<string, string> = {
   "Adding...": "Idinaragdag...",
   "Add": "Idagdag",
   "Fix the blocking checks above before turning this automation on.": "Ayusin muna ang mga nakaharang na check sa itaas bago i-on ang automation na ito.",
+  // Doop editor frames: drawer header, settings card, run rows.
+  "Move up": "Iakyat",
+  "Move down": "Ibaba",
+  "More actions": "Iba pang aksyon",
+  "Step actions": "Mga aksyon sa hakbang",
+  "Add note": "Magdagdag ng tala",
+  "Undo (Ctrl+Z)": "I-undo (Ctrl+Z)",
+  "Redo (Ctrl+Y)": "I-redo (Ctrl+Y)",
+  "Explain in simpler words": "Ipaliwanag sa mas simpleng salita",
+  "Uses 1 AI action": "Gagamit ng 1 AI action",
 };

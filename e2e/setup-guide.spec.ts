@@ -8,6 +8,8 @@ test("try a sample, see it go out of date, then turn on from the summary", async
   await page.getByLabel("Email").fill(`r2b-${Date.now()}@test.local`);
   await page.getByLabel("Password").fill("e2e test password 1");
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   await page.goto("/#/new");
   await page.getByLabel("Name").fill("Guide check");
   await page.getByRole("button", { name: "Create" }).click();
@@ -39,7 +41,8 @@ test("try a sample, see it go out of date, then turn on from the summary", async
   await expect(sample).toContainText("Every step has what it needs.");
 
   // Explain this flow reads from the draft.
-  await page.getByRole("button", { name: "Explain this flow" }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Explain this flow" }).click();
   const explain = page.getByRole("dialog", { name: "Explain this flow" });
   await expect(explain).toContainText("Starts when");
   await expect(explain).toContainText("Send email");
@@ -60,6 +63,7 @@ test("Booking with a GCash or QR Ph deposit omits PayMongo, adds a resource inli
   await page.getByLabel("Email").fill(`preflight-${Date.now()}@test.local`);
   await page.getByLabel("Password").fill("e2e test password 1");
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
 
   await page.goto("/#/new");

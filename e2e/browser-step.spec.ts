@@ -9,6 +9,8 @@ test("add a browser step, edit its actions and see a mocked test run's would-do 
   await page.getByLabel("Email").fill(`browser-${Date.now()}@test.local`);
   await page.getByLabel("Password").fill("e2e test password 1");
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   await page.goto("/#/new");
   await page.getByLabel("Name").fill("Supplier price");
   await page.getByRole("button", { name: "Create" }).click();
@@ -16,7 +18,7 @@ test("add a browser step, edit its actions and see a mocked test run's would-do 
 
   await page.getByRole("button", { name: "List", exact: true }).click();
   await addStep(page, "browser");
-  await expect(page.getByText(/Step 1 · browser_1/)).toBeVisible();
+  await expect(page.locator(".a7-step-id")).toHaveText("browser_1");
   await expect(page.getByRole("heading", { name: "Use a web page", exact: true })).toBeVisible();
 
   await page.getByLabel("URL", { exact: true }).fill("https://supplier.example.com/item/42");
@@ -37,6 +39,7 @@ test("add a browser step, edit its actions and see a mocked test run's would-do 
   await expect(output).toContainText('Would click the element with the text \\"Show stock\\"');
   await expect(output).toContainText("Would take a screenshot");
 
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Save" }).click();
   await expect(page.getByRole("status").first()).toHaveText(/Saved as version \d+\./);
 });

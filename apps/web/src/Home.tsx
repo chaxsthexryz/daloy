@@ -234,7 +234,7 @@ export function HomePage({
   if (!staff) {
     return (
       <main className="page act">
-        <PageHead crumbs={[]} title={t("Today")} sub={longDate(Date.now(), language)} />
+        <PageHead title={t("Today")} sub={longDate(Date.now(), language)} />
         <div className="hm-body motion-page">
           <p role="alert" className="act-alert error" hidden={!error}>{error}</p>
           <section className="act-card hm-card">
@@ -326,7 +326,6 @@ export function HomePage({
     <main className="page act">
       {owner && <OnboardingPrompt />}
       <PageHead
-        crumbs={[]}
         title={t("Today")}
         sub={longDate(Date.now(), language)}
         actions={

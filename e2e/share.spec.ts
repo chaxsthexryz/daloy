@@ -16,14 +16,16 @@ test("a published form shares its link, embed code and MCP tool name; a draft sa
   expect((await page.request.post(`/workflows/${wf.id}/versions`, { data: { definition } })).status()).toBe(201);
 
   await page.goto(`/#/w/${wf.id}`);
-  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Share" }).click();
   const sheet = page.getByRole("dialog", { name: "Share" });
   await expect(sheet).toContainText("Publish first.");
   await sheet.getByRole("button", { name: "Done" }).click();
 
   expect((await page.request.post(`/workflows/${wf.id}/versions`, { data: { definition, publish: true } })).status()).toBe(201);
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseURL });
-  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Share" }).click();
   const link = sheet.getByRole("textbox", { name: "Form link" });
   await expect(link).toHaveValue(new RegExp(`/forms/[0-9a-f-]{36}$`));
   await sheet.getByRole("button", { name: "Copy Form link" }).click();
@@ -44,7 +46,8 @@ test("a signed webhook shares its URL, the signing rule and a curl call that sig
   const path = (await (await page.request.get(`/workflows/${wf.id}`)).json()).trigger.webhookPath as string;
 
   await page.goto(`/#/w/${wf.id}`);
-  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Share" }).click();
   const sheet = page.getByRole("dialog", { name: "Share" });
   // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
   await expect(sheet.getByRole("textbox", { name: "Webhook URL" })).toHaveValue(new RegExp(`/hooks/${path}$`));
@@ -59,6 +62,7 @@ test("a signed webhook shares its URL, the signing rule and a curl call that sig
   const manual = await (await page.request.post("/workflows", { data: { name: "By hand", slug: `hand-${Date.now()}` } })).json();
   expect((await page.request.post(`/workflows/${manual.id}/versions`, { data: { definition: { trigger: { type: "manual", config: {} }, steps: step, edges: [] } } })).status()).toBe(201);
   await page.goto(`/#/w/${manual.id}`);
-  await expect(page.getByRole("button", { name: "Explain this flow" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Share", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Explain this flow" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Share" })).toHaveCount(0);
 });

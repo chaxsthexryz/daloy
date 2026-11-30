@@ -4,7 +4,6 @@ import { api, ApiError, type Run, type RunSummary, type StepRun, type Version, t
 import { DeliveryList, type Delivery } from "./Connections";
 import { AutomationTabs } from "./Nav";
 import { AskRequest } from "./AskRequest";
-import { Breadcrumb } from "./Breadcrumb";
 import { stepLabel } from "@daloy/engine";
 import { RunFlow } from "./FlowCanvas";
 import { handledFailure, runFlow, STATUS } from "./lib/run-flow";
@@ -139,15 +138,10 @@ export function StatePill({ run, note }: { run: { state: string; createdAt: stri
   );
 }
 
-/** The white title strip of the Activity, run, Ask, Bookings and Versions pages: breadcrumb, title, subtitle, actions, tabs. */
-export function PageHead({ crumbs, title, sub, actions, tabs }: { crumbs: { label: string; href?: string }[]; title: string; sub?: ReactNode; actions?: ReactNode; tabs?: ReactNode }) {
+/** The white title strip of the Activity, run, Ask, Bookings and Versions pages: title, subtitle, actions, tabs. No breadcrumb (owner's call, 2026-11-30). */
+export function PageHead({ title, sub, actions, tabs }: { title: string; sub?: ReactNode; actions?: ReactNode; tabs?: ReactNode }) {
   return (
     <header className={tabs ? "act-head tabbed" : "act-head"}>
-      {crumbs.length > 0 && (
-        <div className="act-crumbs">
-          <Breadcrumb items={crumbs} />
-        </div>
-      )}
       <div>
         <h1>{title}</h1>
         {sub && <p className="act-sub">{sub}</p>}
@@ -238,7 +232,6 @@ export function RunsPage({ workflowId, ask }: { workflowId?: string; ask?: boole
     return (
       <main className="page act">
         <PageHead
-          crumbs={[]}
           title={t("Workspace activity")}
           sub={longDate(Date.now(), language)}
         />
@@ -400,7 +393,7 @@ export function RunPage({ runId, owner, ask, admin = false }: { runId: string; o
   if (!run) {
     return (
       <main className="page act">
-        <PageHead crumbs={[{ label: t("Activity"), href: "#/activity" }]} title={t("Activity")} />
+        <PageHead title={t("Activity")} />
         <div className="act-body">
           {error ? (
             <p role="alert" className="act-alert error">
@@ -421,7 +414,6 @@ export function RunPage({ runId, owner, ask, admin = false }: { runId: string; o
   return (
     <main className="page act run-detail">
       <PageHead
-        crumbs={[{ label: t("Activity"), href: "#/activity" }, { label: run.reference ?? t(runKind(run)) }]}
         title={run.workflowName}
         sub={[run.reference && t("Run {reference}", { reference: run.reference }), t(runKind(run))].filter(Boolean).join(" · ")}
         actions={
@@ -467,7 +459,12 @@ export function RunPage({ runId, owner, ask, admin = false }: { runId: string; o
         <RunFiles runId={runId} payload={run.triggerPayload} />
         <RunPath run={run} draft={draft} failed={draftFailed} />
         <details className="act-card technician">
-          <summary>{t("Details for a technician")}</summary>
+          <summary>
+            <span>{t("Details for a technician")}</span>
+            <span className="act-summary-show" aria-hidden="true">
+              {t("Show")}
+            </span>
+          </summary>
           <p className="act-muted">
             {t("Raw state: {state} · version v{version} · {kind}", { state: run.state, version: run.version, kind: t(kind(run)) })}
           </p>
@@ -585,9 +582,15 @@ function RunWhy({ run, owner, admin }: { run: Run; owner: boolean; admin: boolea
         </p>
       )}
       {owner && fixed.aiExplain !== false && (
-        <button type="button" disabled={asking} onClick={ask}>
-          {t(asking ? "Asking the AI model…" : "Explain in simpler words (uses 1 AI action)")}
-        </button>
+        <div className="act-row">
+          <span className="act-row-label">
+            {t("Explain in simpler words")}
+            <small>{t("Uses 1 AI action")}</small>
+          </span>
+          <button type="button" className="act-button" aria-label={t("Explain in simpler words (uses 1 AI action)")} disabled={asking} onClick={ask}>
+            {t(asking ? "Asking the AI model…" : "Explain")}
+          </button>
+        </div>
       )}
       {reply?.text !== undefined && (
         <>

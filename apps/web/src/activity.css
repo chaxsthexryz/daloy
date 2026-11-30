@@ -51,7 +51,6 @@
 .act-head.act-wf-head .act-wf-tabs a:hover { color: var(--a-ink); }
 .act-head.act-wf-head .act-wf-tabs a[aria-current="page"] { border-bottom: 0; background: var(--a-bg); color: var(--a-ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
 .act-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.act-crumbs { grid-column: 1 / -1; font-size: var(--text-xs, 13px); line-height: 18px; color: var(--a-muted); }
 .act-head h1 { font-size: clamp(21px, 2vw, 24px); line-height: 1.15; font-weight: 600; letter-spacing: -0.025em; }
 .act-head.tabbed h1 { font-size: clamp(21px, 2vw, 24px); line-height: 1.15; }
 .act-sub { margin-top: 2px !important; font-size: var(--text-xs, 13px); line-height: 1.45; color: var(--a-muted); }
@@ -303,3 +302,14 @@
 @media (max-width: 799.98px) {
   .act-panel.act-diff { display: flex; border-left: 0; border-top: 1px solid var(--a-line); padding: 20px 16px 32px; }
 }
+
+/* Run panel rows (Doop frame 18): a label on the left and a button or "Show" on the right, like the Settings page lists. */
+.act-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 12px 16px; border: 1px solid var(--a-line); border-radius: 12px; background: var(--a-bg); }
+.act-row-label { display: flex; flex-direction: column; gap: 2px; font-weight: 500; }
+.act-row-label small { color: var(--a-muted); font-size: var(--text-xs, 12px); font-weight: 400; }
+.act-card.technician > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; }
+.act-card.technician > summary::-webkit-details-marker { display: none; }
+.act-card.technician > summary::before { content: none; }
+.act-summary-show { display: inline-flex; align-items: center; gap: 6px; color: var(--a-muted); font-weight: 500; }
+.act-summary-show::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--dur-fast) var(--ease); }
+.act-card.technician[open] .act-summary-show::after { transform: rotate(45deg); }

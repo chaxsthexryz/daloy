@@ -8,6 +8,7 @@ test("a step set to skip on failure is skipped in a mocked failing test run and 
   await page.getByLabel("Email").fill(`t3-${Date.now()}@test.local`);
   await page.getByLabel("Password").fill("e2e test password 1");
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   const wf = await (await page.request.post("/workflows", { data: { name: "Skip on failure", slug: `t3-${Date.now()}` } })).json();
   const mail = (to: string) => ({ to, subject: "Hello", text: "Hi" });
@@ -31,7 +32,8 @@ test("a step set to skip on failure is skipped in a mocked failing test run and 
   const policy = page.getByLabel("If this step fails");
   await expect(policy).toHaveValue("stop");
   await policy.selectOption({ label: "Skip it and carry on" });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Save" }).click();
   await expect(page.locator(".a7-chip")).toHaveText("Draft");
 
   await page.getByRole("button", { name: "Close", exact: true }).click();

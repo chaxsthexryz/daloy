@@ -445,7 +445,6 @@ export function InboxPage({ user }: { user: User }) {
   return (
     <main className="page act">
       <PageHead
-        crumbs={[]}
         title={t("Inbox")}
         sub={counts ? t("{count} waiting on a person", { count: counts.total }) : t("Conversations, receipts, approvals and checks")}
         actions={

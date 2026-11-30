@@ -1,5 +1,4 @@
 import "./workspace.css";
-import { Breadcrumb } from "./Breadcrumb";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "./api";
 import { useLanguage } from "./Language";
@@ -56,7 +55,6 @@ export function ResourcesPage({ embedded = false }: { embedded?: boolean } = {})
       {!embedded && (
         <header className="wk-head">
           <div>
-            <Breadcrumb items={[{ label: t("Bookings"), href: "#/bookings" }, { label: t("Rooms and slots") }]} />
             <div className="wk-title-row">
               <h1>{t("Rooms and slots")}</h1>
               {counts && <span className="wk-sub">{t("{active} active, {archived} archived", counts)}</span>}

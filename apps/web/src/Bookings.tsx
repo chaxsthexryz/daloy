@@ -116,7 +116,6 @@ export function BookingsPage({ initialTab = "calendar", canManageRooms = false }
     <main className="page act">
       {/* The sidebar tree links Calendar and Rooms and slots (decision 0164); the head links the other one. */}
       <PageHead
-        crumbs={[]}
         title={t(tab === "rooms" ? "Rooms and slots" : "Calendar")}
         sub={tab === "rooms" ? t("Rooms, people or tables that customers can book. Booking forms and stay confirmations list the active items below.") : longDate(Date.now(), language)}
         actions={

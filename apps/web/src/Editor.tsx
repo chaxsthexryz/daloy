@@ -199,6 +199,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   const [showShare, setShowShare] = useState(false);
   const [showTurnOn, setShowTurnOn] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
 
   const reload = async () => {
     const w = await api<Loaded>("GET", `/workflows/${id}`);
@@ -490,6 +491,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   const missing = apps.filter((a) => !a.connected);
   const select = (next: string | null) => {
     setSelected(next);
+    setNoteOpen(false);
     if (next) setFolded(false);
   };
   const editStep = (config: unknown) => {
@@ -551,13 +553,19 @@ export function Editor({ id, from }: { id: string; from?: string }) {
       /* storage blocked: the choice lasts until the page reloads */
     }
   };
-  const closeButton = !phone && (
-    <button type="button" className="a7-close" onClick={() => select(null)}>
-      {t("Close")}
+  // Under 1000px the step opens in a sheet (a <dialog>): closing the dialog runs its onClose, which clears the selection.
+  const closeButton = (
+    <button type="button" className="a7-icon-btn" aria-label={t("Close")} onClick={(e) => {
+        const sheet = e.currentTarget.closest("dialog");
+        if (sheet) sheet.close();
+        else select(null);
+      }}>
+      <Cross />
     </button>
   );
   const addAfter = (after: string | undefined, label: string) => (
-    <button type="button" onClick={(e) => setMenu({ ...(after && { after }), at: below(e.currentTarget) })}>
+    <button type="button" className="a7-sm" onClick={(e) => setMenu({ ...(after && { after }), at: below(e.currentTarget) })}>
+      <Plus />
       {label}
     </button>
   );
@@ -631,6 +639,8 @@ export function Editor({ id, from }: { id: string; from?: string }) {
       { label: t(s ? "Add a step after this one" : "Add a step at the start"), run: () => setMenu({ ...(s && { after: nodeId }), at }) },
     ];
     if (s) {
+      if (canMove(draft, s.id, "up")) items.push({ label: t("Move up"), run: () => move(s.id, "up") });
+      if (canMove(draft, s.id, "down")) items.push({ label: t("Move down"), run: () => move(s.id, "down") });
       items.push({ label: t("Duplicate"), keys: "Ctrl+D", run: () => duplicate(s.id) });
       if (copyable(s)) items.push({ label: t("Copy"), keys: "Ctrl+C", run: () => copyStep(s) });
       items.push({ label: t("Connect to"), run: () => startConnect(s) });
@@ -660,7 +670,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   keys.current.key = (key) => {
     if (key === "escape") {
       if (connecting) cancelConnect();
-      else if (selected && !phone) select(null);
+      else if (selected && wide) select(null);
       else if (wide) fold(!folded);
       else return false;
       return true;
@@ -685,27 +695,39 @@ export function Editor({ id, from }: { id: string; from?: string }) {
     </div>
   ) : (
     <div className="a7-actions" role="group" aria-label={t("Automation actions")}>
+      {/* Explain, Share and Save sit in the ⋯ menu, as in the Doop editor frames; Test run and Publish stay one click away. */}
+      <button
+        type="button"
+        className="a7-icon-btn"
+        aria-label={t("More actions")}
+        aria-haspopup="menu"
+        onClick={(e) => {
+          const empty = draft.steps.length === 0;
+          setContext({
+            label: t("More actions"),
+            at: below(e.currentTarget),
+            items: [
+              ...(empty ? [] : [{ label: t("Explain this flow"), run: () => setShowExplain(true) }]),
+              ...(shareable(draft.trigger.type) ? [{ label: t("Share"), run: () => void reload().then(() => setShowShare(true), () => setShowShare(true)) }] : []),
+              ...(empty || busy ? [] : [{ label: t("Save"), run: () => void save(false) }]),
+            ],
+          });
+        }}
+      >
+        <Dots />
+      </button>
       {/* The result shows in the panel's overview, so the selected step is closed first. */}
       <button
         type="button"
+        className="a7-play"
         onClick={() => {
           select(null);
           void testRun().then(showRun);
         }}
         disabled={busy || draft.steps.length === 0}
       >
+        <Play />
         {t("Test run")}
-      </button>
-      <button type="button" aria-label={t("Explain this flow")} onClick={() => setShowExplain(true)} disabled={draft.steps.length === 0}>
-        {t("Explain")}
-      </button>
-      {shareable(draft.trigger.type) && (
-        <button type="button" onClick={() => void reload().then(() => setShowShare(true), () => setShowShare(true))}>
-          {t("Share")}
-        </button>
-      )}
-      <button type="button" onClick={() => save(false)} disabled={busy || draft.steps.length === 0}>
-        {t("Save")}
       </button>
       <button type="button" className="primary" onClick={() => setShowTurnOn(true)} disabled={busy || draft.steps.length === 0}>
         {t("Publish")}
@@ -714,13 +736,34 @@ export function Editor({ id, from }: { id: string; from?: string }) {
   );
 
   const shownRun = sample && sampleRun?.id === sample.runId ? sampleRun : null;
+  // The drawer footer, pinned under the step's settings: Test this step (steps only) and Done.
+  const drawerFoot = (done: (e: React.MouseEvent<HTMLButtonElement>) => void) => (
+    <div className="a7-drawer-foot">
+      {step && (
+        <button type="button" className="a7-play" onClick={() => void testRun("mock")} disabled={busy}>
+          <Play />
+          {t("Test this step")}
+        </button>
+      )}
+      <button type="button" onClick={done}>
+        {t("Done")}
+      </button>
+    </div>
+  );
+
   // The selected step or trigger: in the side panel on a wide screen, in a sheet over the list on a phone.
   const inspector = (
     <>
       {selected === "trigger" && (
         <div className="a7-inspector">
-          <div className="a7-kicker-row">
-            <p className="a7-kicker a7-when">{t("When")}</p>
+          <div className="a7-drawer-head">
+            <span className="a7-drawer-icon" data-tint>
+              <AppMark decorative mark={triggerEntry(draft.trigger.type).mark} name={markText(triggerEntry(draft.trigger.type), language)} size={24} />
+            </span>
+            <div className="a7-drawer-title">
+              <p className="a7-drawer-kicker a7-when">{t("When")}</p>
+              <h2>{triggerLabel(draft.trigger.type, language)}</h2>
+            </div>
             {closeButton}
           </div>
           <TriggerPanel
@@ -738,22 +781,25 @@ export function Editor({ id, from }: { id: string; from?: string }) {
       )}
       {step && (
         <section className="a7-inspector" aria-labelledby="step-heading">
-          <div className="a7-kicker-row">
-            <p className="a7-kicker">{t("Step {number}", { number: draft.steps.indexOf(step) + 1 })} · <span className="muted">{step.id}</span></p>
-            <button
-              type="button"
-              className="a7-delete"
-              onClick={() => {
-                update(removeStep(draft, step.id));
-                select(null);
-              }}
-            >
-              {t("Delete step")}
+          <div className="a7-drawer-head">
+            <span className="a7-drawer-icon">
+              <AppMark decorative mark={stepEntry(step.type).mark} name={markText(stepEntry(step.type), language)} size={24} />
+            </span>
+            <div className="a7-drawer-title">
+              <p className="a7-drawer-kicker">
+                {t("Step {number}", { number: draft.steps.indexOf(step) + 1 })} · {stepEntry(step.type).app?.[language] ?? t("kymavo")}
+              </p>
+              <h2 id="step-heading">{stepLabel(step.type, language)}</h2>
+            </div>
+            {/* Move, duplicate, copy, connect, turn off and delete: the same menu as a right click on the step. */}
+            <button type="button" className="a7-icon-btn" aria-label={t("Step actions")} aria-haspopup="menu" onClick={(e) => nodeMenu(step.id, below(e.currentTarget))}>
+              <Dots />
             </button>
             {closeButton}
           </div>
-          <h2 id="step-heading">{stepLabel(step.type, language)}</h2>
-          <p className="a7-lead">{destination(step, { language, trigger: draft.trigger, steps: draft.steps, chosen: chosen.get(step.id) })}</p>
+          <p className="a7-lead">
+            {destination(step, { language, trigger: draft.trigger, steps: draft.steps, chosen: chosen.get(step.id) })} · <span className="a7-step-id">{step.id}</span>
+          </p>
           <p className="muted a7-describe">{stepEntry(step.type).description[language]}</p>
           {missingApp.get(step.id) && (
             <p className="a7-warn-note">
@@ -777,17 +823,6 @@ export function Editor({ id, from }: { id: string; from?: string }) {
           )}
           {step.type === "browser" && <BrowserActions key={`${step.id}-actions`} actions={step.config.actions} onChange={(actions) => editStep({ ...step.config, actions })} />}
           {step.type === "switch" && <SwitchCases key={`${step.id}-cases`} cases={step.config.cases} onChange={(cases) => editStep({ ...step.config, cases })} />}
-          {!stepBranches(step) && OUTSIDE_STEPS.has(step.type) && (
-            <div className="field">
-              <label htmlFor="step-on-error">{t("If this step fails")}</label>
-              <select id="step-on-error" value={("onError" in step ? step.onError : undefined) ?? "stop"} onChange={(e) => editOnError(e.target.value as StepErrorPolicy)}>
-                <option value="stop">{t("Stop the run")}</option>
-                <option value="skip">{t("Skip it and carry on")}</option>
-                <option value="failed_edge">{t("Take the failed path")}</option>
-              </select>
-              <p className="muted hint">{t("Used once the retries run out. A send that may have gone through still waits for you to check.")}</p>
-            </div>
-          )}
           {step.type === "ai" &&
             ((draft.trigger.type === "form" && draft.trigger.config.fields.some((f) => f.type === "file")) || draft.trigger.type === "meta_dm" || draft.trigger.type === "whatsapp_message" || draft.trigger.type === "telegram_message" || draft.trigger.type === "drive_file") && (
             <fieldset>
@@ -816,19 +851,54 @@ export function Editor({ id, from }: { id: string; from?: string }) {
               <p className="muted hint">{t("Checked files are sent to the AI model you picked on the AI model page. Photos need Gemini, OpenAI or OpenRouter.")}</p>
             </fieldset>
           )}
-          <div className="field">
-            <label htmlFor="step-note">{t("Note")}</label>
-            <textarea id="step-note" rows={2} maxLength={STEP_NOTE_MAX} value={step.note ?? ""} onChange={(e) => editNote(e.target.value)} aria-describedby="step-note-count" placeholder={t("What this step is for, in your own words.")} />
-            <p id="step-note-count" className="muted hint">
-              {t("{count} of {max} characters. Shown on the step and in Explain this flow.", { count: step.note?.length ?? 0, max: STEP_NOTE_MAX })}
-            </p>
+          {/* The step's settings as one list card, like the Settings page: a label on the left, its control on the right. */}
+          <div className="a7-rows">
+            {!stepBranches(step) && OUTSIDE_STEPS.has(step.type) && (
+              <div className="a7-row">
+                <label htmlFor="step-on-error">{t("If this step fails")}</label>
+                <select id="step-on-error" className="a7-pill" aria-describedby="step-on-error-hint" value={("onError" in step ? step.onError : undefined) ?? "stop"} onChange={(e) => editOnError(e.target.value as StepErrorPolicy)}>
+                  <option value="stop">{t("Stop the run")}</option>
+                  <option value="skip">{t("Skip it and carry on")}</option>
+                  <option value="failed_edge">{t("Take the failed path")}</option>
+                </select>
+                <p id="step-on-error-hint" className="a7-row-hint">{t("Used once the retries run out. A send that may have gone through still waits for you to check.")}</p>
+              </div>
+            )}
+            {step.note || noteOpen ? (
+              <div className="a7-row a7-row-stack">
+                <label htmlFor="step-note">{t("Note")}</label>
+                <textarea
+                  id="step-note"
+                  rows={2}
+                  maxLength={STEP_NOTE_MAX}
+                  value={step.note ?? ""}
+                  onChange={(e) => {
+                    setNoteOpen(true);
+                    editNote(e.target.value);
+                  }}
+                  aria-describedby="step-note-count"
+                  placeholder={t("What this step is for, in your own words.")}
+                  // Opened from Add note, so the cursor goes straight in.
+                  autoFocus={noteOpen && !step.note}
+                />
+                <p id="step-note-count" className="a7-row-hint">
+                  {t("{count} of {max} characters. Shown on the step and in Explain this flow.", { count: step.note?.length ?? 0, max: STEP_NOTE_MAX })}
+                </p>
+              </div>
+            ) : (
+              <div className="a7-row">
+                <span className="a7-row-label">{t("Note")}</span>
+                <button type="button" className="a7-sm" onClick={() => setNoteOpen(true)}>
+                  {t("Add note")}
+                </button>
+              </div>
+            )}
           </div>
           <StepTest
             step={step}
             run={shownRun}
             stale={!!sample && sample.key !== JSON.stringify(draft)}
             busy={busy}
-            onTest={() => void testRun("mock")}
             onReal={canSendAlone(step.type) && !step.disabled ? () => sendForReal(step) : undefined}
           />
           <VariablePicker key={`${step.id}-vars`} groups={variableGroups(insertables(draft, step.id), shownRun?.steps ?? [], parseSample(payload), upstreamIds(draft, step.id))} stale={!!sample && sample.key !== JSON.stringify(draft)} />
@@ -918,12 +988,14 @@ export function Editor({ id, from }: { id: string; from?: string }) {
           )}
           <div className="a7-tools">
           <div className="a7-undo" role="group" aria-label={t("Undo and redo")}>
-            <button type="button" onClick={() => stepHistory("undo")} disabled={history.past.length === 0}>
-              {t("Undo")}
-            </button>
-            <button type="button" onClick={() => stepHistory("redo")} disabled={history.future.length === 0}>
-              {t("Redo")}
-            </button>
+            <span className="a7-undo-pair">
+              <button type="button" className="a7-icon-btn" aria-label={t("Undo")} title={t("Undo (Ctrl+Z)")} onClick={() => stepHistory("undo")} disabled={history.past.length === 0}>
+                <Undo />
+              </button>
+              <button type="button" className="a7-icon-btn" aria-label={t("Redo")} title={t("Redo (Ctrl+Y)")} onClick={() => stepHistory("redo")} disabled={history.future.length === 0}>
+                <Redo />
+              </button>
+            </span>
             <span className="a7-note" aria-live="polite">
               {note}
             </span>
@@ -1049,8 +1121,11 @@ export function Editor({ id, from }: { id: string; from?: string }) {
                   {message.text}
                 </p>
               )}
-              {selected && !phone ? (
-                inspector
+              {selected && wide ? (
+                <>
+                  {inspector}
+                  {drawerFoot(() => select(null))}
+                </>
               ) : (
                 <>
                   {warnings.length > 0 && (
@@ -1138,14 +1213,10 @@ export function Editor({ id, from }: { id: string; from?: string }) {
           )}
         </div>
       </div>
-      {phone && selected && (
-        <Sheet title={t(selected === "trigger" ? "Edit the trigger" : "Edit step")} onClose={() => select(null)}>
+      {!wide && selected && (
+        <Sheet className="a7-drawer-sheet" title={t(selected === "trigger" ? "Edit the trigger" : "Edit step")} onClose={() => select(null)}>
           {inspector}
-          <div className="wk-sheet-actions">
-            <button type="button" className="wk-button blue" onClick={(e) => e.currentTarget.closest("dialog")?.close()}>
-              {t("Done")}
-            </button>
-          </div>
+          {drawerFoot((e) => e.currentTarget.closest("dialog")?.close())}
         </Sheet>
       )}
       {menu && <AddMenu draft={draft} after={menu.after ? draft.steps.find((s) => s.id === menu.after) : undefined} on={menu.on} at={menu.at} onPick={addFromMenu} onClose={() => setMenu(null)} />}
@@ -1223,23 +1294,21 @@ export function Editor({ id, from }: { id: string; from?: string }) {
  * "Test this step" in the step's own panel (T1, decision 0110): a preview of the whole flow, with this step's last
  * attempt shown here so the owner does not have to find it in the run result. "Try this step for real" sends only it.
  */
-function StepTest({ step, run, stale, busy, onTest, onReal }: { step: Step; run: Run | null; stale: boolean; busy: boolean; onTest: () => void; onReal?: () => void }) {
+function StepTest({ step, run, stale, busy, onReal }: { step: Step; run: Run | null; stale: boolean; busy: boolean; onReal?: () => void }) {
   const { t } = useLanguage();
   const last = run?.steps.filter((s) => s.stepId === step.id).at(-1);
   const real = run?.testChoices?.[step.id] && "live" in run.testChoices[step.id]!;
+  // "Test this step" itself sits in the panel footer beside Done; this section holds the result and the send-for-real button.
   return (
     <section className="a7-group a7-step-test" aria-labelledby="step-test-heading">
       <h3 id="step-test-heading">{t("Test this step")}</h3>
-      <div className="a7-step-test-actions">
-        <button type="button" onClick={onTest} disabled={busy}>
-          {t("Test this step")}
-        </button>
-        {onReal && (
-          <button type="button" onClick={onReal} disabled={busy}>
+      {onReal && (
+        <div className="a7-step-test-actions">
+          <button type="button" className="a7-sm" onClick={onReal} disabled={busy}>
             {t("Try this step for real")}
           </button>
-        )}
-      </div>
+        </div>
+      )}
       <p className="muted hint">{t(onReal ? "A test fakes every app. For real sends only this step, with the sample data." : "A test fakes every app and sends nothing.")}</p>
       {run && (
         <div className="a7-last-test" aria-live="polite">
@@ -1901,3 +1970,16 @@ function TestChoices({ steps, choices, onChange }: { steps: Step[]; choices: Rec
     </fieldset>
   );
 }
+
+/** Small stroke icons for the editor's buttons; decorative, since every button also has text or an aria-label. */
+const Icon = ({ d, fill }: { d: string; fill?: boolean }) => (
+  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill={fill ? "currentColor" : "none"} stroke={fill ? "none" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} />
+  </svg>
+);
+const Play = () => <Icon fill d="M8 5.5v13l10.5-6.5z" />;
+const Plus = () => <Icon d="M12 5v14M5 12h14" />;
+const Cross = () => <Icon d="M6 6l12 12M18 6L6 18" />;
+const Undo = () => <Icon d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />;
+const Redo = () => <Icon d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />;
+const Dots = () => <Icon fill d="M5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z" />;

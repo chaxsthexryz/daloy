@@ -8,6 +8,7 @@ async function signUp(page: Page, label: string) {
   await page.getByLabel("Email").fill(`${label}-${Date.now()}@test.local`);
   await page.getByLabel("Password").fill("e2e test password 1");
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
 }
 

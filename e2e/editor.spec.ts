@@ -11,6 +11,8 @@ test("edit trigger, steps and branches, then test, save and publish", async ({ p
   await page.getByLabel("Email").fill(`a7-${Date.now()}@test.local`);
   await page.getByLabel("Password").fill("e2e test password 1");
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   await page.goto("/#/new");
   await page.getByLabel("Name").fill("Receipt approvals");
   await page.getByRole("button", { name: "Create" }).click();
@@ -26,7 +28,7 @@ test("edit trigger, steps and branches, then test, save and publish", async ({ p
   // An approval with a step on two of its branches, added from the list's "+ Add a step at the end" and the step's own panel.
   await addStep(page, "approval");
   await expect(page.getByRole("heading", { name: "Approval", exact: true })).toBeVisible();
-  await expect(page.getByText(/Step 1 · approval_1/)).toBeVisible();
+  await expect(page.locator(".a7-step-id")).toHaveText("approval_1");
   await addStep(page, "email", { after: "approval_1", branch: "rejected" });
   await page.getByRole("button", { name: /Approval.*approval_1/ }).click();
   await addStep(page, "sheets", { after: "approval_1", branch: "approved" });
@@ -67,13 +69,15 @@ test("edit trigger, steps and branches, then test, save and publish", async ({ p
   await expect(page.locator(".run > p").first()).toHaveText(/test run, mocked calls/, { timeout: 30_000 });
   await expect(page.locator(".run")).toContainText("approval_1 → approved");
 
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Save" }).click();
   await expect(page.getByRole("status").first()).toHaveText(/Saved as version \d+\./);
 
   // Publishing needs every app connected, so drop the sheet first.
   await page.getByRole("button", { name: "List", exact: true }).click();
   await page.getByRole("button", { name: /Add a row.*sheets_1/ }).click();
-  await page.getByRole("button", { name: "Delete step" }).click();
+  await page.getByRole("button", { name: "Step actions" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await expect(page.getByText("0 of 1 apps connected")).toBeHidden();
   await page.getByRole("button", { name: "Publish" }).click();
   await page.getByRole("button", { name: "Turn on", exact: true }).click();
@@ -88,6 +92,7 @@ async function branchedFlow(page: Page) {
   await page.getByLabel("Email").fill(`u2-${Date.now()}@test.local`);
   await page.getByLabel("Password").fill("e2e test password 1");
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
   const wf = await (await page.request.post("/workflows", { data: { name: "Branches", slug: `branches-${Date.now()}` } })).json();
   const mail = (to: string) => ({ to, subject: "Hello", text: "Hi" });
@@ -158,7 +163,8 @@ test("the panel: actions stay pinned in the header, AI box with nothing selected
   const panel = page.locator(".a7-panel");
   const headActions = page.locator(".a7-head").getByRole("group", { name: "Automation actions" });
   const node = (id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);
-  await expect(headActions.getByRole("button")).toHaveText(["Test run", "Explain", "Save", "Publish"]);
+  await expect(headActions.getByRole("button")).toHaveText(["", "Test run", "Publish"]);
+  await expect(headActions.getByRole("button", { name: "More actions" })).toBeVisible();
   await expect(panel.getByRole("group", { name: "Automation actions" })).toHaveCount(0);
   await expect(panel.getByRole("region", { name: "Ask the AI" })).toBeVisible();
   await expect(panel.locator("summary", { hasText: "Test settings" })).toBeVisible();
@@ -168,7 +174,7 @@ test("the panel: actions stay pinned in the header, AI box with nothing selected
   // A selected step shows its dots; other steps keep theirs hidden.
   await node("ok_mail").click();
   await expect(panel.getByRole("heading", { name: "Send email" })).toBeVisible();
-  await expect(panel.locator(".a7-kicker")).toContainText("ok_mail");
+  await expect(panel.locator(".a7-step-id")).toHaveText("ok_mail");
   await expect(node("ok_mail").locator(".react-flow__handle").first()).toBeVisible();
   await expect(node("bad_mail").locator(".react-flow__handle").first()).toBeHidden();
   await expect(headActions).toBeVisible();
@@ -193,7 +199,7 @@ test("the panel: actions stay pinned in the header, AI box with nothing selected
   await expect(page.getByRole("button", { name: "Show the side panel" })).toHaveAttribute("aria-expanded", "false");
   await node("check").click();
   await expect(panel.getByRole("heading", { name: "Condition" })).toBeVisible();
-  await expect(panel.locator(".a7-kicker")).toContainText("check");
+  await expect(panel.locator(".a7-step-id")).toHaveText("check");
   await expect(headActions.getByRole("button", { name: "Publish" })).toBeVisible();
   await page.getByRole("button", { name: "Hide the side panel" }).click();
   await page.getByRole("button", { name: "Show the side panel" }).click();
@@ -292,7 +298,7 @@ test("right-click menus: duplicate, copy and paste, connect to and test this ste
   await node("check").click();
   const own = page.getByRole("region", { name: "Test this step" });
   await expect(own.getByRole("button", { name: "Try this step for real" })).toHaveCount(0);
-  await own.getByRole("button", { name: "Test this step" }).click();
+  await page.getByRole("button", { name: "Test this step", exact: true }).click();
   await expect(own.locator(".a7-last-test .run")).toContainText("check", { timeout: 30_000 });
   await node("ok_mail").click();
   await expect(page.getByRole("region", { name: "Test this step" }).getByRole("button", { name: "Try this step for real" })).toBeVisible();

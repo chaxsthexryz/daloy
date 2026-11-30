@@ -246,7 +246,6 @@ export function ConversationsPage({ user }: { user: User }) {
   return (
     <main className="page act cv-page">
       <PageHead
-        crumbs={[]}
         title={t("Conversations")}
         sub={subtitle}
         actions={owner ? (

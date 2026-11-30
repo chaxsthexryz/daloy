@@ -2,7 +2,6 @@ import "./automations-ops.css";
 import "./guided-pages.css";
 import "./request-access.css";
 import { Text, useLanguage } from "./Language";
-import { Breadcrumb } from "./Breadcrumb";
 import type { Language } from "./lib/locale";
 import {
   defaultAnswers,
@@ -95,7 +94,6 @@ export function TryOfficeRequest({ email }: { email: string }) {
     <main className="page ops gp motion-page">
       <header className="ops-head">
         <div className="gp-title">
-          <Breadcrumb items={[{ label: t("Library"), href: "#/new" }, { label: t("Preview an office request") }]} />
           <h1><Text>Preview an office request</Text></h1>
         </div>
         <span className="gp-tag"><Text>Preview only</Text></span>
