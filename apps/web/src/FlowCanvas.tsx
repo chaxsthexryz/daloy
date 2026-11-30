@@ -102,6 +102,7 @@ export type EditorNodeData = StepNodeData & {
   index?: number;
   needsApp?: string;
   openExits?: { on?: string }[];
+  hasConnectedOut?: boolean;
   onAdd?: (on: string | undefined, at: { x: number; y: number }) => void;
   showHint?: boolean;
 };
@@ -178,7 +179,13 @@ function EditorStepNode({ data }: NodeProps<Node<EditorNodeData, "step">>) {
         <Handle type="source" position={Position.Bottom} title={t("Drag from here to connect")} />
       )}
       {!!data.openExits?.length && data.onAdd && (
-        <div className="a7-exit-adds nodrag nopan">
+        <div
+          className={
+            data.hasConnectedOut && data.openExits.some((e) => e.on)
+              ? "a7-exit-adds a7-exit-adds-side nodrag nopan"
+              : "a7-exit-adds nodrag nopan"
+          }
+        >
           {data.openExits.map((exit) => (
             <button
               key={exit.on ?? "next"}
@@ -209,14 +216,17 @@ function EditorStepNode({ data }: NodeProps<Node<EditorNodeData, "step">>) {
 }
 
 /** The editor's edge: square corners, the branch as a coloured pill, and the run state when a test run is drawn. */
-function EditorEdge({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, label, data }: EdgeProps<Edge<Partial<RunEdgeData> & { on?: string; insert?: (at: { x: number; y: number }) => void }>>) {
+function EditorEdge({ id, source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, label, data }: EdgeProps<Edge<Partial<RunEdgeData> & { on?: string; pairIndex?: number; pairCount?: number; insert?: (at: { x: number; y: number }) => void }>>) {
   const { t } = useLanguage();
   const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 0 });
   const reduced = useReducedMotion();
   const state = data?.state;
-  // On vertical branches (same X), keep the pill high and the + low so they never touch.
-  const inline = Boolean(label && Math.abs(sourceX - targetX) < 4);
-  const pillY = inline ? sourceY + Math.min(20, Math.round((targetY - sourceY) * 0.28)) : labelY;
+  // On vertical branches (same node column), keep the pill high and the + low so they never touch.
+  const inline = Boolean(label && Math.abs(sourceX - targetX) < 60);
+  const pairCount = data?.pairCount ?? 1;
+  const pairIndex = data?.pairIndex ?? 0;
+  const basePillY = inline ? sourceY + Math.min(20, Math.round((targetY - sourceY) * 0.28)) : labelY;
+  const pillY = pairCount > 1 ? basePillY + (pairIndex - (pairCount - 1) / 2) * 22 : basePillY;
   const plus = inline
     ? { x: targetX, y: targetY - Math.min(18, Math.round((targetY - sourceY) * 0.26)) }
     : label
@@ -232,7 +242,7 @@ function EditorEdge({ id, source, target, sourceX, sourceY, targetX, targetY, so
           </span>
         </EdgeLabelRenderer>
       )}
-      {data?.insert && (
+      {data?.insert && pairIndex === 0 && (
         <EdgeLabelRenderer>
           <button
             type="button"

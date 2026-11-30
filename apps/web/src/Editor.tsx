@@ -396,13 +396,36 @@ export function Editor({ id, from }: { id: string; from?: string }) {
       needsApp: unconnected.get(n.id),
       chosen: chosen.get(n.id),
       openExits: openExits(draft, n.id),
+      hasConnectedOut: draft.edges.some((e) => e.from === n.id),
       showHint: !selected && (draft.steps.length === 0 ? n.id === "trigger" : n.id === tailId),
       aiBadge: aiBadges[n.id],
       onAdd: (on: string | undefined, at: Point) => setMenu(n.id === "trigger" ? { at } : { after: n.id, on, at }),
     },
   }));
+  const pairTotals = new Map<string, number>();
+  for (const e of flow.edges) {
+    const key = `${e.source}->${e.target}`;
+    pairTotals.set(key, (pairTotals.get(key) ?? 0) + 1);
+  }
+  const pairSeen = new Map<string, number>();
   // Every editor edge uses the square editor edge; it carries the branch so the pill can take its colour.
-  const edges = flow.edges.map((e) => ({ ...e, type: "editor", data: { ...e.data, on: e.sourceHandle ?? undefined, insert: (at: Point) => setMenu(e.source === "trigger" ? { at } : { after: e.source, on: e.sourceHandle ?? undefined, at }) } }));
+  const edges = flow.edges.map((e) => {
+    const key = `${e.source}->${e.target}`;
+    const pairIndex = pairSeen.get(key) ?? 0;
+    pairSeen.set(key, pairIndex + 1);
+    const pairCount = pairTotals.get(key) ?? 1;
+    return {
+      ...e,
+      type: "editor",
+      data: {
+        ...e.data,
+        on: e.sourceHandle ?? undefined,
+        pairIndex,
+        pairCount,
+        insert: (at: Point) => setMenu(e.source === "trigger" ? { at } : { after: e.source, on: e.sourceHandle ?? undefined, at }),
+      },
+    };
+  });
 
   const onNodesChange = (changes: NodeChange[]) => {
     for (const c of changes) {
@@ -1187,12 +1210,10 @@ export function Editor({ id, from }: { id: string; from?: string }) {
               {isLive && <i className="a7-chip-dot" aria-hidden="true" />}
               {t(isLive ? "Live" : "Draft")}
             </span>
-            {dirty && (
-              <span className="a7-meta status" aria-live="polite">
-                {status}
-              </span>
-            )}
           </div>
+          <p className="a7-meta status" aria-live="polite">
+            {dirty ? status : isLive && wf.live ? t("Live version {version}", { version: wf.live.version }) : t("Your draft")}
+          </p>
         </div>
         <div className="a7-tabs">
           <AutomationTabs id={id} here="steps" overview={!!wf.setup && !!wf.live} />

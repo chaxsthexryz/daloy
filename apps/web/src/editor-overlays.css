@@ -117,7 +117,7 @@
   font-weight: 600;
   line-height: 19px;
   color: var(--text, #0f131a);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .e5-list-row[data-off] .e5-list-title {
@@ -128,7 +128,7 @@
   font-size: var(--text-xs, 13px);
   line-height: 18px;
   color: var(--muted, #5b6372);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .e5-list-note {
@@ -222,12 +222,30 @@
 }
 
 @media (max-width: 639.98px) {
+  .a7-editor .a7-list-wrap {
+    padding: 16px 12px 136px;
+  }
   .e5-list-row {
-    padding: 6px 10px;
-    gap: 4px;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .a7-editor .e5-list-pick {
+    gap: 8px;
+    padding: 6px 4px;
   }
   .e5-list-slot {
-    width: 36px;
+    width: 24px;
+  }
+  .e5-list-slot.is-when {
+    width: auto;
+  }
+  .e5-list-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .e5-list-move {
+    flex-direction: column;
+    gap: 2px;
   }
   .a7-editor .e5-list-move button {
     width: var(--target, 44px);
@@ -263,6 +281,7 @@
 
 .e5-section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -273,6 +292,7 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text, #0f131a);
+  white-space: nowrap;
 }
 
 /* Segmented switch (Your draft | Live version N) */
@@ -394,6 +414,10 @@
   border-radius: 12px;
   background: var(--surface, #ffffff);
   overflow: hidden;
+}
+
+.e5-apps-card .a7-row > label {
+  flex: 1 1 5rem;
 }
 
 .e5-apps-sub {

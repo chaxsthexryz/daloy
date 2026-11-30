@@ -49,6 +49,13 @@
   }
 }
 
+@media (max-width: 799.98px) {
+  .a7-editor .a7-ask-pill {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    z-index: 22;
+  }
+}
+
 .a7-panel.a7-ai-panel {
   padding: 0;
   gap: 0;

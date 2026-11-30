@@ -38,7 +38,7 @@ import {
   type ConnectionInfo,
   type EmailSettingsInfo,
 } from "./GuidedSteps";
-import { AutomationStatusPage, GeneratedWizard } from "./GuidedWizard";
+import { GeneratedWizard } from "./GuidedWizard";
 import { newestDraft } from "./lib/drafts";
 import { needsAttention, requestCounts, requestKind, type RequestKind } from "./lib/guided";
 import { MailNotice } from "./MailNotice";
@@ -50,27 +50,32 @@ type Detail = Omit<Workflow, "live"> & { trigger: { id: string; type: string; we
 type RequestRow = { id: string; reference: string; subject: string; createdAt: string; runId: string; runState: string; runError: string | null; deliveries: Delivery[] };
 
 /** "Set up for my office": a new workflow with guided setup progress, named "Office requests" (or -2, -3 when taken). */
-export const startOfficeSetup = (email: string, language: Language = "en") => startGuided("office-requests", { step: "name", answers: defaultAnswers(email, language) });
+export const startOfficeSetup = (email: string, language: Language = "en") => startGuided("office-requests", { step: "name", answers: defaultAnswers(email, language) }, language);
 /** The purchase request template (roadmap phase 5): the owner is the first suggested approver and purchasing address. */
-export const startPurchaseSetup = (email: string, language: Language = "en") => startGuided("purchase-requests", { template: PURCHASE_REQUEST, step: "name", answers: defaultPurchaseAnswers(email, language) });
+export const startPurchaseSetup = (email: string, language: Language = "en") => startGuided("purchase-requests", { template: PURCHASE_REQUEST, step: "name", answers: defaultPurchaseAnswers(email, language) }, language);
 
 type Start = { template?: string; step: string; answers: { name: string } };
 // One start at a time: a second click while the first is still creating the draft joins it instead of making another.
 let starting: Promise<void> | null = null;
-const startGuided = (slug: string, setup: Start) => (starting ??= createOrResume(slug, setup).finally(() => (starting = null)));
+const startGuided = (slug: string, setup: Start, language: Language) => (starting ??= createOrResume(slug, setup, language).finally(() => (starting = null)));
 
-async function createOrResume(slug: string, setup: Start) {
+async function createOrResume(slug: string, setup: Start, language: Language) {
   // A second click, or coming back later, reopens the unfinished draft instead of adding another.
   const draft = newestDraft(await api<Workflow[]>("GET", "/workflows"), setup.template ?? OFFICE_REQUEST);
   if (draft) {
-    location.hash = `#/a/${draft.id}`;
+    location.hash = `#/w/${draft.id}`;
     return;
   }
+  const definition =
+    setup.template === PURCHASE_REQUEST
+      ? purchaseRequestDefinition(setup.answers as PurchaseRequestAnswers, language)
+      : officeRequestDefinition(setup.answers as OfficeRequestAnswers, language);
   for (let n = 1; n <= 20; n++) {
     try {
       const wf = await api<Workflow>("POST", "/workflows", { name: setup.answers.name, slug: n === 1 ? slug : `${slug}-${n}` });
+      await api("POST", `/workflows/${wf.id}/versions`, { definition, publish: false });
       await api("PATCH", `/workflows/${wf.id}/setup`, setup);
-      location.hash = `#/a/${wf.id}`;
+      location.hash = `#/w/${wf.id}`;
       return;
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 409)) throw err;
@@ -256,15 +261,16 @@ export function OfficeRequestPage({ id }: { id: string }) {
     setEditingSetup(false);
     void load();
   }, [id]);
+  const setup = wf?.setup as Setup | PurchaseSetup | GeneratedSetup | null | undefined;
+  const shouldRedirectLive = Boolean(wf && !(setup && !("kind" in setup)) && wf.live && !editingSetup);
+  useEffect(() => {
+    if (wf && shouldRedirectLive) location.replace(`#/w/${wf.id}`);
+  }, [wf, shouldRedirectLive]);
   if (error) return <main className="page request-page guided-request">{back}<p role="alert" className="message error">{error}</p></main>;
-  if (!wf) return <main className="page request-page guided-request" />;
-  const setup = wf.setup as Setup | PurchaseSetup | GeneratedSetup | null;
+  if (!wf || shouldRedirectLive) return <main className="page request-page guided-request" />;
   if (setup && !("kind" in setup)) {
     if (wf.live && wf.trigger) return <LivePage wf={wf} formId={wf.trigger.id} />;
     return setup.template === PURCHASE_REQUEST ? <PurchaseWizard wf={wf} setup={setup} onLive={load} /> : <SetupWizard wf={wf} setup={setup} onLive={load} />;
-  }
-  if (wf.live && !editingSetup) {
-    return <AutomationStatusPage wf={wf} onReload={load} onEditSetup={() => setEditingSetup(true)} />;
   }
   const genSetup = setup && "kind" in setup && setup.kind === "generated" ? setup : null;
   return (
@@ -273,7 +279,7 @@ export function OfficeRequestPage({ id }: { id: string }) {
       setup={genSetup}
       onDone={async () => {
         setEditingSetup(false);
-        await load();
+        location.hash = `#/w/${wf.id}`;
       }}
       onCancelEdit={wf.live ? () => setEditingSetup(false) : undefined}
     />

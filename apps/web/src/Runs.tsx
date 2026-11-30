@@ -335,6 +335,10 @@ export function WorkflowHead({
 
   const name = wf?.name ?? t("Automation");
   const isLive = !!wf?.live;
+  const liveVersion =
+    wf?.live && typeof wf.live === "object" && "version" in wf.live && typeof (wf.live as { version?: unknown }).version === "number"
+      ? (wf.live as { version: number }).version
+      : null;
   const paused = !!wf?.pausedAt;
   const chipLabel = paused ? "Paused" : isLive ? "Live" : "Draft";
   return (
@@ -353,6 +357,11 @@ export function WorkflowHead({
             </span>
           )}
         </div>
+        {wf && (
+          <p className="act-wf-sub">
+            {isLive && liveVersion !== null ? t("Live version {version}", { version: liveVersion }) : t("Your draft")}
+          </p>
+        )}
       </div>
       <div className="act-wf-tabs">
         <AutomationTabs id={workflowId} here={here} overview={!!wf?.setup && !!wf.live} />

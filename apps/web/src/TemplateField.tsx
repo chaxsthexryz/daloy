@@ -1,3 +1,4 @@
+import "./editor.css";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLanguage } from "./Language";
 import { Popover, Sheet } from "./Sheet";

@@ -14,9 +14,8 @@ import {
   type WorkflowDefinition,
 } from "@daloy/engine";
 import { useEffect, useState, type FormEvent } from "react";
-import { api, checkWorkflowReadiness, type Run, type RunSummary, type Version, type Workflow } from "./api";
+import { api, checkWorkflowReadiness, type Run, type Version, type Workflow } from "./api";
 import { ChatTest } from "./ChatTest";
-import { FormEmbed } from "./FormEmbed";
 import {
   ConnectStepPanel,
   requiredAppsForDefinition,
@@ -28,10 +27,6 @@ import {
   type EmailSettingsInfo,
 } from "./GuidedSteps";
 import { Text, useLanguage } from "./Language";
-import { AutomationTabs } from "./Nav";
-import { StatePill } from "./Runs";
-import { ShareSheet, shareable } from "./SharePanel";
-import { ago } from "./lib/states";
 import { insertables } from "./lib/editor";
 import type { Draft } from "./lib/graph";
 import { variableGroups } from "./lib/variables";
@@ -518,146 +513,5 @@ export function GeneratedWizard({
       activeIndex={index < 0 ? 0 : index}
       onSubmit={(e) => void onSubmit(e)}
     />
-  );
-}
-
-/** Calm post-go-live status page at #/a/:id for any live automation. */
-export function AutomationStatusPage({
-  wf,
-  onReload,
-  onEditSetup,
-}: {
-  wf: Detail;
-  onReload: () => Promise<void>;
-  onEditSetup: () => void;
-}) {
-  const { t, language } = useLanguage();
-  const [runs, setRuns] = useState<RunSummary[] | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState("");
-  const [showShare, setShowShare] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    void api<RunSummary[]>("GET", `/runs?workflowId=${wf.id}&test=false&limit=10`).then(setRuns, () => setRuns([]));
-  }, [wf.id]);
-
-  const togglePause = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      await api("POST", `/workflows/${wf.id}/${wf.pausedAt ? "resume" : "pause"}`);
-      pushToast({ message: t(wf.pausedAt ? "Resumed {name}." : "Paused {name}.", { name: wf.name }), tone: "info" });
-      await onReload();
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const formId = wf.trigger?.type === "form" ? wf.trigger.id : null;
-  const formLink = formId ? `${location.origin}/forms/${formId}` : null;
-  const copyLink = () => {
-    if (!formLink) return;
-    void navigator.clipboard.writeText(formLink).then(
-      () => setCopied(t("Form link copied.")),
-      () => setCopied(formLink),
-    );
-  };
-
-  const today = new Date().toISOString().slice(0, 10);
-  const todayRuns = (runs ?? []).filter((r) => r.createdAt.slice(0, 10) === today).length;
-  const now = Date.now();
-
-  return (
-    <main className="page ops gp gp-live motion-page">
-      <header className="ops-head">
-        <div className="gp-title">
-          <h1>{wf.name}</h1>
-        </div>
-        <div className="ops-actions">
-          <span className={`gp-tag ${wf.pausedAt ? "" : "ok"}`}>{t(wf.pausedAt ? "Paused" : "Running")}</span>
-          <button type="button" className="ops-button" disabled={busy} onClick={() => void togglePause()}>
-            {t(wf.pausedAt ? "Resume" : "Pause")}
-          </button>
-          <button type="button" className="ops-button" onClick={onEditSetup}>{t("Setup questions")}</button>
-          <a className="ops-button" href={`#/w/${wf.id}`}>{t("Edit steps")}</a>
-        </div>
-      </header>
-      <AutomationTabs id={wf.id} here="overview" overview />
-      <div className="ops-layout">
-        <div className="ops-main">
-          {error && <p role="alert" className="gp-error">{error}</p>}
-          {formLink && (
-            <section className="gp-card">
-              <h2><Text>Share link</Text></h2>
-              <p className="gp-hint"><code>{formLink}</code></p>
-              {copied && <p role="status" className="gp-hint">{copied}</p>}
-              <div className="gp-actions">
-                <button type="button" className="ops-button" onClick={copyLink}>{t("Copy form link")}</button>
-                <FormEmbed link={formLink} />
-                <a className="ops-button" href={formLink} target="_blank" rel="noreferrer">{t("Open form")}</a>
-              </div>
-            </section>
-          )}
-          {!formLink && wf.trigger && shareable(wf.trigger.type) && (
-            <section className="gp-card">
-              <h2><Text>Share</Text></h2>
-              <button type="button" className="ops-button" onClick={() => setShowShare(true)}>{t("Share link & setup")}</button>
-            </section>
-          )}
-          <div className="ops-kpis">
-            <div>
-              <span><Text>Ran today</Text></span>
-              <b>{todayRuns}</b>
-            </div>
-            <div>
-              <span><Text>Recent runs</Text></span>
-              <b>{(runs ?? []).length}</b>
-            </div>
-          </div>
-          <div className="ops-head">
-            <h2><Text>Recent activity</Text></h2>
-            <a className="ops-button" href={`#/w/${wf.id}/runs`}>{t("View activity")}</a>
-          </div>
-          {runs === null ? (
-            <p className="gp-hint"><Text>Loading…</Text></p>
-          ) : runs.length === 0 ? (
-            <p className="gp-hint"><Text>No runs yet. When this automation triggers, runs appear here.</Text></p>
-          ) : (
-            <table className="ops-table">
-              <thead>
-                <tr>
-                  <th scope="col"><Text>Run</Text></th>
-                  <th scope="col"><Text>Status</Text></th>
-                  <th scope="col"><Text>When</Text></th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((r) => (
-                  <tr key={r.id}>
-                    <td><a href={`#/runs/${r.id}`}>{r.reference ?? r.id.slice(0, 8)}</a></td>
-                    <td><StatePill run={r} /></td>
-                    <td>{ago(r.createdAt, now, language)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
-      {showShare && wf.trigger && (
-        <ShareSheet
-          info={{
-            slug: wf.slug,
-            live: wf.live ? (wf.live.definition as WorkflowDefinition).trigger : null,
-            triggerId: wf.trigger.id,
-            webhookPath: wf.trigger.webhookPath,
-          }}
-          onClose={() => setShowShare(false)}
-        />
-      )}
-    </main>
   );
 }
