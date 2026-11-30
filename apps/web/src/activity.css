@@ -339,7 +339,8 @@
 .act-callout-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .act-fix-note { font-size: var(--text-xs, 12.5px); line-height: 1.45; }
 
-.act-run-list, .act-ver-list { display: flex; flex-direction: column; gap: 10px; }
+.act-run-list, .act-ver-list { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.act-run-list > li, .act-ver-list > li { margin: 0; padding: 0; }
 .act-run-card, .act-ver-card { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 14px 16px; border: 1px solid var(--a-line); border-radius: 12px; background: var(--a-bg); color: var(--a-ink); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease); }
 .act-run-card:hover, .act-ver-card:hover { border-color: var(--a-field); background: var(--a-canvas); }
 .act-run-card[aria-pressed="true"], .act-ver-card[aria-pressed="true"] { border: 1.5px solid var(--a-accent); padding: 13.5px 15.5px; background: var(--a-bg); }

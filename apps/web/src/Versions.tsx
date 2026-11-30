@@ -153,7 +153,7 @@ export function VersionsPage({ workflowId }: { workflowId: string }) {
   const latestVersion = list?.[0]?.version;
 
   const renderCards = (rows: VersionSummary[]) => (
-    <div className="act-ver-list" role="list">
+    <ul className="act-ver-list">
       {rows.map((v) => {
         const badge = versionBadge(v, liveVersion);
         const isSelected = v.version === activeVersion;
@@ -164,34 +164,34 @@ export function VersionsPage({ workflowId }: { workflowId: string }) {
             ? t("Same steps as version {version}", { version: diff.base.version })
             : "";
         return (
-          <button
-            key={v.id}
-            type="button"
-            role="listitem"
-            className="act-ver-card"
-            aria-pressed={isSelected}
-            onClick={() => {
-              setSelected(v.version);
-              setClosed(false);
-            }}
-          >
-            <span className="act-ver-main">
-              <span className="act-ver-top">
-                <span className="act-ver-title">{t("Version {version}", { version: v.version })}</span>
-                <span className={`act-pill ${badge.key === "live" ? "done" : "neutral"}`}>
-                  {badge.key === "live" && <i className="act-chip-dot" aria-hidden="true" />}
-                  {t(badge.label)}
+          <li key={v.id}>
+            <button
+              type="button"
+              className="act-ver-card"
+              aria-pressed={isSelected}
+              onClick={() => {
+                setSelected(v.version);
+                setClosed(false);
+              }}
+            >
+              <span className="act-ver-main">
+                <span className="act-ver-top">
+                  <span className="act-ver-title">{t("Version {version}", { version: v.version })}</span>
+                  <span className={`act-pill ${badge.key === "live" ? "done" : "neutral"}`}>
+                    {badge.key === "live" && <i className="act-chip-dot" aria-hidden="true" />}
+                    {t(badge.label)}
+                  </span>
+                </span>
+                <span className="act-ver-sub">
+                  <time dateTime={v.createdAt}>{v.published ? t("Published {date}", { date: when }) : t("Saved {date}", { date: when })}</time>
                 </span>
               </span>
-              <span className="act-ver-sub">
-                <time dateTime={v.createdAt}>{v.published ? t("Published {date}", { date: when }) : t("Saved {date}", { date: when })}</time>
-              </span>
-            </span>
-            {rightNote && <span className="act-ver-note">{rightNote}</span>}
-          </button>
+              {rightNote && <span className="act-ver-note">{rightNote}</span>}
+            </button>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 
   const def = (diff?.version.definition ?? null) as Partial<Draft> | null;

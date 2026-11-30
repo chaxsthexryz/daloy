@@ -585,41 +585,41 @@ export function RunsPage({ workflowId, ask }: { workflowId?: string; ask?: boole
                 {t(tab === "problems" ? "No problem runs." : tab === "tests" ? "No test runs yet." : "No runs yet.")}
               </p>
             ) : (
-              <div className="act-run-list" role="list">
+              <ul className="act-run-list">
                 {filtered.map((r) => {
                   const stateInfo = plainState(r);
                   const isSelected = r.id === activeRunId;
                   return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      role="listitem"
-                      className="act-run-card"
-                      aria-pressed={isSelected}
-                      onClick={() => {
-                        setPicked(r.id);
-                        setClosed(false);
-                      }}
-                    >
-                      <span className={`act-run-glyph ${stateInfo.key}`} aria-hidden="true">
-                        <RunGlyph stateKey={stateInfo.key} />
-                      </span>
-                      <span className="act-run-main">
-                        <span className="act-run-top">
-                          <span className="act-run-title">{runCardTitle(r, wf?.trigger?.type, language, t)}</span>
-                          <StatePill run={r} />
+                    <li key={r.id}>
+                      <button
+                        type="button"
+                        className="act-run-card"
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          setPicked(r.id);
+                          setClosed(false);
+                        }}
+                      >
+                        <span className={`act-run-glyph ${stateInfo.key}`} aria-hidden="true">
+                          <RunGlyph stateKey={stateInfo.key} />
                         </span>
-                        <span className={stateInfo.key === "problem" ? "act-run-sub error" : "act-run-sub"}>
-                          {runCardSubtitle(r, t)}
+                        <span className="act-run-main">
+                          <span className="act-run-top">
+                            <span className="act-run-title">{runCardTitle(r, wf?.trigger?.type, language, t)}</span>
+                            <StatePill run={r} />
+                          </span>
+                          <span className={stateInfo.key === "problem" ? "act-run-sub error" : "act-run-sub"}>
+                            {runCardSubtitle(r, t)}
+                          </span>
                         </span>
-                      </span>
-                      <time className="act-run-time" dateTime={r.createdAt}>
-                        {startedAt(r.createdAt, Date.now(), language)}
-                      </time>
-                    </button>
+                        <time className="act-run-time" dateTime={r.createdAt}>
+                          {startedAt(r.createdAt, Date.now(), language)}
+                        </time>
+                      </button>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             )}
           </div>
         </section>
