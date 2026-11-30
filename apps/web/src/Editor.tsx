@@ -442,8 +442,9 @@ export function Editor({ id, from }: { id: string; from?: string }) {
       setDirty(false);
       setAiBadges({});
       await reload();
-      // Publishing also shows a lower-right toast, as in the Console Blocks mock (decision 0164).
+      // Publishing and saving show a lower-right toast (decision 0164 / 0166) so feedback stays visible when no drawer is open.
       if (publish) pushToast({ message: t("Now live: {name}, version {version}.", { name: wf?.name ?? t("Automation"), version: v.version }), tone: "success" });
+      else pushToast({ message: t("Saved as version {version}.", { version: v.version }), tone: "success" });
       return publish ? t("Version {version} is live.", { version: v.version }) : t("Saved as version {version}.", { version: v.version });
     });
   const parsedPayload = () => {
@@ -1238,7 +1239,7 @@ export function Editor({ id, from }: { id: string; from?: string }) {
                 onNodeDoubleClick={(_, node) => {
                   select(node.id);
                   // The panel renders the step's form on this click; focus its first field once it is there.
-                  setTimeout(() => document.querySelector<HTMLElement>(".a7-inspector :is(input, select, textarea)")?.focus(), 0);
+                  setTimeout(() => document.querySelector<HTMLElement>(".a7-inspector :is(input, select, textarea, [data-variable-target])")?.focus(), 0);
                 }}
                 onNodeContextMenu={(e, node) => {
                   e.preventDefault();

@@ -118,7 +118,10 @@ export function AddStepPopover({
           placeholder={t("Find an app or action")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && found[0] && go(found[0])}
+          onKeyDown={(e) => {
+            const first = grouped[0]?.items[0] ?? found[0];
+            if (e.key === "Enter" && first) go(first);
+          }}
         />
       </div>
       {labels && (
