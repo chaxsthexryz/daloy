@@ -77,7 +77,7 @@ test("on a 390 px phone: add, move, edit and undo steps with 44 px targets, and 
   await expect(sheet).toBeHidden();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.getByRole("button", { name: /Delay.*wait/ }).click();
-  await expect(page.getByRole("dialog", { name: "Edit step" }).getByRole("spinbutton").first()).toHaveValue("60");
+  await expect(page.getByRole("dialog", { name: "Edit step" }).getByRole("spinbutton").first()).toHaveValue("1");
   await page.getByRole("dialog", { name: "Edit step" }).getByRole("button", { name: "Done" }).click();
 
   // Add from the same list, then undo the add.

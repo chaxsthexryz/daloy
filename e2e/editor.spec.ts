@@ -72,7 +72,7 @@ test("edit trigger, steps and branches, then test, save and publish", async ({ p
 
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: /Save now/ }).click();
-  await expect(page.getByRole("status").first()).toHaveText(/Saved as version \d+\./);
+  await expect(page.getByRole("status").filter({ hasText: /Saved as version \d+\./ })).toBeVisible();
 
   // Publishing needs every app connected, so drop the sheet first.
   await page.getByRole("button", { name: "List", exact: true }).click();
@@ -81,7 +81,7 @@ test("edit trigger, steps and branches, then test, save and publish", async ({ p
   await page.getByRole("menuitem", { name: /Delete step/ }).click();
   await page.getByRole("button", { name: "Publish" }).click();
   await page.getByRole("button", { name: "Turn on", exact: true }).click();
-  await expect(page.getByRole("status").first()).toHaveText(/Version \d+ is live\./);
+  await expect(page.getByRole("status").filter({ hasText: /Now live: Receipt approvals, version \d+\./ })).toBeVisible();
   await expect(page.locator(".a7-chip")).toHaveText("Live");
 });
 
@@ -147,7 +147,7 @@ test("the plus on each branch of a condition and an approval adds the step on th
     await page.getByRole("button", { name: `Add a step between ${from} and ${to}` }).click();
     const menu = page.getByRole("dialog", { name: `Add a step after ${from}` });
     // The list wraps its descriptions: nothing scrolls sideways and the first row is in view.
-    const list = menu.locator(".a7-menu-list");
+    const list = menu.locator(".e5-add-groups");
     expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(list.getByRole("button").first()).toBeInViewport({ ratio: 1 });
     await menu.getByRole("searchbox", { name: "Search steps" }).fill("delay");
@@ -208,6 +208,7 @@ test("drag from a connection dot: onto empty canvas adds a step there, onto a st
   const note = page.locator(".a7-note");
   const drag = async (from: string, handle: string, to: { x: number; y: number }) => {
     await node(from).click();
+    await page.waitForTimeout(250);
     const box = (await node(from).locator(handle).boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();

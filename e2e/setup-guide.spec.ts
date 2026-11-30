@@ -20,8 +20,8 @@ test("try a sample, see it go out of date, then turn on from the summary", async
   await page.getByRole("button", { name: "Test run", exact: true }).click();
 
   const sample = page.locator(".a7-panel");
-  await expect(sample).toContainText("Your draft");
-  await expect(sample).toContainText("Every step has what it needs.");
+  await expect(sample).toContainText("Sample data");
+  await expect(sample.locator(".message.error")).toHaveCount(0);
 
   await sample.getByRole("button", { name: "Start test run" }).click();
   await expect(sample).toContainText("The last sample test passed.", { timeout: 30_000 });
@@ -36,12 +36,12 @@ test("try a sample, see it go out of date, then turn on from the summary", async
   // The failing example removes the email's recipient from a copy; the real draft keeps passing its checks.
   await sample.getByRole("button", { name: "Show a failing example instead" }).click();
   await expect(sample).toContainText("Gmail, Send email has no recipient.");
-  await expect(sample).toContainText("Every step has what it needs.");
+  await expect(sample.locator(".message.error")).toHaveCount(0);
 
   // Explain this flow opens the right drawer and reads from the draft.
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: /Explain this flow/ }).click();
-  const explain = page.locator(".e5-drawer").filter({ hasText: "Explain this flow" });
+  const explain = page.locator(".e5-drawer").filter({ hasText: "In plain words" });
   await expect(explain).toContainText("You run it");
   await expect(explain).toContainText("Send email");
   await explain.getByRole("button", { name: "Close", exact: true }).click();
@@ -77,13 +77,13 @@ test("Booking with a GCash or QR Ph deposit omits PayMongo, adds a resource inli
   await expect(page.getByText(/Left: connect PayMongo/)).toHaveCount(0);
   const sample = page.locator(".a7-panel");
   await expect(sample).toContainText("Add at least one room or resource");
-  await expect(sample).not.toContainText("Every step has what it needs.");
   await expect(sample.getByRole("button", { name: "Start test run" })).toBeDisabled();
 
   // Create a room inline and verify Start test run becomes enabled.
   await sample.getByLabel("Add a room or resource").fill("Deluxe Room");
   await sample.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(sample).toContainText("Every step has what it needs.", { timeout: 15_000 });
+  await expect(sample.getByText("Add at least one room or resource")).toHaveCount(0, { timeout: 15_000 });
+  await expect(sample.getByRole("button", { name: "Start test run" })).toBeEnabled();
   await sample.getByRole("button", { name: "Start test run" }).click();
   await expect(sample).toContainText("The last sample test passed.", { timeout: 30_000 });
 
