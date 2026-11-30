@@ -5,6 +5,7 @@ import {
   applyAskAnswers,
   askLabel,
   asksForTemplate,
+  stepLabel,
   templatesForLanguage,
   type AskAnswers,
   type GeneratedSetup,
@@ -29,8 +30,12 @@ import {
 import { Text, useLanguage } from "./Language";
 import { AutomationTabs } from "./Nav";
 import { StatePill } from "./Runs";
-import { shareable, ShareSheet } from "./SharePanel";
+import { ShareSheet, shareable } from "./SharePanel";
 import { ago } from "./lib/states";
+import { insertables } from "./lib/editor";
+import type { Draft } from "./lib/graph";
+import { variableGroups } from "./lib/variables";
+import { TemplateField } from "./TemplateField";
 import { pushToast } from "./Toast";
 
 type Detail = Omit<Workflow, "live"> & {
@@ -335,6 +340,22 @@ export function GeneratedWizard({
         ? t("Draft, saved just now")
         : t("Draft");
 
+  const wizardDraft = currentDef as Draft;
+  const wizardTriggerFields =
+    currentDef.trigger.type === "form"
+      ? currentDef.trigger.config.fields
+      : currentDef.trigger.type === "sub_workflow"
+        ? (currentDef.trigger.config.fields ?? [])
+        : [];
+  const wizardStepLabels = new Map(currentDef.steps.map((s) => [s.id, stepLabel(s.type, language)]));
+  const wizardStepIds = new Set(currentDef.steps.map((s) => s.id));
+  const wizardGroups = variableGroups(
+    insertables(wizardDraft, currentDef.steps.at(-1)?.id ?? "trigger"),
+    testRun?.steps ?? [],
+    testRun?.triggerPayload ?? sampleForTrigger(currentDef, firstResource),
+    wizardStepIds,
+  );
+
   const checklistSteps: ChecklistStepDef[] = [
     {
       id: "questions",
@@ -348,50 +369,67 @@ export function GeneratedWizard({
             <label htmlFor="wiz-name"><Text>Automation name</Text></label>
             <input id="wiz-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} />
           </div>
-          {asks.map((ask: TemplateAsk) => (
-            <div className="gp-field" key={ask.key}>
-              <label htmlFor={`wiz-${ask.key}`}>{askLabel(ask, language)}</label>
-              {ask.type === "approver" && approvers.length > 0 ? (
-                <select
-                  id={`wiz-${ask.key}`}
-                  value={String(answers[ask.key] ?? "")}
-                  onChange={(e) => setAnswers({ ...answers, [ask.key]: e.target.value })}
-                  required={ask.required}
-                >
-                  {approvers.map((m) => (
-                    <option key={m.userId} value={m.email}>{m.email} ({t(m.role)})</option>
-                  ))}
-                </select>
-              ) : ask.type === "select" && ask.options ? (
-                <select
-                  id={`wiz-${ask.key}`}
-                  value={String(answers[ask.key] ?? "")}
-                  onChange={(e) => setAnswers({ ...answers, [ask.key]: e.target.value })}
-                >
-                  {ask.options.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label[language]}</option>
-                  ))}
-                </select>
-              ) : ask.type === "textarea" ? (
-                <textarea
-                  id={`wiz-${ask.key}`}
-                  rows={3}
-                  value={String(answers[ask.key] ?? "")}
-                  onChange={(e) => setAnswers({ ...answers, [ask.key]: e.target.value })}
-                  required={ask.required}
-                />
-              ) : (
-                <input
-                  id={`wiz-${ask.key}`}
-                  type={ask.type === "email" || ask.type === "approver" ? "email" : ask.type === "number" ? "number" : "text"}
-                  value={String(answers[ask.key] ?? "")}
-                  onChange={(e) => setAnswers({ ...answers, [ask.key]: e.target.value })}
-                  required={ask.required}
-                />
-              )}
-              {ask.help && <p className="gp-hint">{ask.help[language]}</p>}
-            </div>
-          ))}
+          {asks.map((ask: TemplateAsk) => {
+            const val = String(answers[ask.key] ?? "");
+            const useTemplate = ask.type === "textarea" || (ask.type === "text" && val.includes("{{"));
+            if (useTemplate) {
+              return (
+                <div className="gp-field" key={ask.key}>
+                  <TemplateField
+                    id={`wiz-${ask.key}`}
+                    label={askLabel(ask, language)}
+                    fieldLabel={askLabel(ask, language)}
+                    value={val}
+                    multiline={ask.type === "textarea"}
+                    rows={3}
+                    required={ask.required}
+                    groups={wizardGroups}
+                    triggerType={currentDef.trigger.type}
+                    triggerFields={wizardTriggerFields}
+                    stepLabels={wizardStepLabels}
+                    onChange={(nextVal) => setAnswers({ ...answers, [ask.key]: nextVal })}
+                  />
+                  {ask.help && <p className="gp-hint">{ask.help[language]}</p>}
+                </div>
+              );
+            }
+            return (
+              <div className="gp-field" key={ask.key}>
+                <label htmlFor={`wiz-${ask.key}`}>{askLabel(ask, language)}</label>
+                {ask.type === "approver" && approvers.length > 0 ? (
+                  <select
+                    id={`wiz-${ask.key}`}
+                    value={val}
+                    onChange={(e) => setAnswers({ ...answers, [ask.key]: e.target.value })}
+                    required={ask.required}
+                  >
+                    {approvers.map((m) => (
+                      <option key={m.userId} value={m.email}>{m.email} ({t(m.role)})</option>
+                    ))}
+                  </select>
+                ) : ask.type === "select" && ask.options ? (
+                  <select
+                    id={`wiz-${ask.key}`}
+                    value={val}
+                    onChange={(e) => setAnswers({ ...answers, [ask.key]: e.target.value })}
+                  >
+                    {ask.options.map((opt) => (
+                      <option key={opt.value} value={opt.value}>{opt.label[language]}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    id={`wiz-${ask.key}`}
+                    type={ask.type === "email" || ask.type === "approver" ? "email" : ask.type === "number" ? "number" : "text"}
+                    value={val}
+                    onChange={(e) => setAnswers({ ...answers, [ask.key]: e.target.value })}
+                    required={ask.required}
+                  />
+                )}
+                {ask.help && <p className="gp-hint">{ask.help[language]}</p>}
+              </div>
+            );
+          })}
           <p role="alert" className="gp-error" hidden={!error}>{error}</p>
           <div className="dc-step-actions">
             <button type="submit" className="ops-button blue" disabled={busy}>
