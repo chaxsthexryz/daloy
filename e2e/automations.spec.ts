@@ -80,11 +80,11 @@ test("on a phone the menu collapses, nothing scrolls sideways, and the activity 
   await expect(page.getByRole("link", { name: "Business" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-  // One preview run so the activity page has a row.
+  // One preview run so the workspace activity table becomes cards on a phone.
   const wf = await (await page.request.post("/workflows", { data: { name: "Cards", slug: `cards-${Date.now()}` } })).json();
   const definition = { trigger: { type: "manual", config: {} }, steps: [{ id: "pause", type: "delay", config: { seconds: 1 } }], edges: [] };
   expect((await page.request.post(`/workflows/${wf.id}/test-runs`, { data: { definition, payload: {} } })).status()).toBe(202);
-  await page.goto(`/#/w/${wf.id}/runs`);
+  await page.goto("/#/activity");
   const row = page.locator(".act-table tbody tr").first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   expect(await row.evaluate((e) => getComputedStyle(e).display)).toBe("block");

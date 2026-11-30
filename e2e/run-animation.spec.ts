@@ -30,11 +30,11 @@ const edge = (page: Page, id: string) => page.locator(`[data-testid="rf__edge-${
 test("the editor and the run page show the trigger and first edge done before the last step", async ({ page }) => {
   const id = await signUp(page, "anim");
   await page.goto(`/#/w/${id}`);
-  const explain = page.getByRole("dialog", { name: "Explain this flow" });
-  if (await explain.isVisible()) await explain.getByRole("button", { name: "Got it" }).click();
+  const explain = page.locator(".e5-drawer").filter({ hasText: "Explain this flow" });
+  if (await explain.isVisible().catch(() => false)) await explain.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Diagram", exact: true }).click();
   await openTestSettings(page);
-  await page.getByRole("button", { name: "Test run draft" }).click();
+  await page.getByRole("button", { name: "Start test run" }).click();
 
   // The delay step waits an hour, so the last step is never Done while the steps before it are.
   await expect(node(page, "pause", "waiting")).toContainText("Waiting", { timeout: 30_000 });

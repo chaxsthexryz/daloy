@@ -32,7 +32,7 @@ test("step note: typed in the panel, shown on the card, kept on save", async ({ 
   await expect(node.locator(".node-note")).toHaveText("Only for customers who paid");
 
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Save" }).click();
+  await page.getByRole("menuitem", { name: /Save now/ }).click();
   await expect(page.locator(".a7-chip")).toHaveText("Draft");
   await page.reload();
   await page.getByRole("button", { name: "Diagram", exact: true }).click();

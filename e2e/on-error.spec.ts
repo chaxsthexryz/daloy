@@ -29,17 +29,17 @@ test("a step set to skip on failure is skipped in a mocked failing test run and 
   await page.getByRole("button", { name: "Diagram", exact: true }).click();
 
   await page.locator('.react-flow__node[data-id="first_mail"]').click();
-  const policy = page.getByLabel("If this step fails");
+  const policy = page.getByLabel("If it fails");
   await expect(policy).toHaveValue("stop");
   await policy.selectOption({ label: "Skip it and carry on" });
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Save" }).click();
+  await page.getByRole("menuitem", { name: /Save now/ }).click();
   await expect(page.locator(".a7-chip")).toHaveText("Draft");
 
-  await page.getByRole("button", { name: "Close", exact: true }).click();
-  await page.locator(".a7-test-settings > summary").click();
-  await page.locator("#choice-first_mail").selectOption({ label: "fail (permanent)" });
   await page.getByRole("button", { name: "Test run", exact: true }).click();
+  await page.locator("#each-step-mode").selectOption("custom");
+  await page.locator("#choice-first_mail").selectOption({ label: "fail (permanent)" });
+  await page.getByRole("button", { name: "Start test run" }).click();
   const steps = page.locator(".a7-test .steps > li");
   await expect(steps).toHaveCount(2, { timeout: 30_000 });
   await expect(steps.nth(0)).toContainText("skipped first_mail");

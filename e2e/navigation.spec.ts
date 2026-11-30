@@ -62,8 +62,8 @@ test("an owner starts from the top button, narrows the list, deletes a draft and
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(rows).toHaveCount(2);
 
-  // On desktop the Activity table is a table: its heading row sits above the first row, at the same left edge.
-  await page.goto(`/#/w/${broken}/runs`);
+  // On desktop the workspace Activity table is a table: its heading row sits above the first row, at the same left edge.
+  await page.goto("/#/activity");
   const th = page.locator("table thead th").first();
   const td = page.locator("table tbody td").first();
   await expect(td).toBeVisible();

@@ -37,13 +37,13 @@ test("disable a step: greyed node, kept on save, skipped in a test run, then ena
   const node = (id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);
   const menu = (id: string) => page.getByRole("menu", { name: `Actions for ${id}` });
 
-  // A branching step has no Disable item: a skipped step would have no branch to follow.
+  // A branching step has no Turn off item: a skipped step would have no branch to follow.
   await node("check").click({ button: "right" });
-  await expect(menu("check").getByRole("menuitem", { name: "Disable" })).toHaveCount(0);
+  await expect(menu("check").getByRole("menuitem", { name: /Turn off this step/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   await node("second_mail").click({ button: "right" });
-  await menu("second_mail").getByRole("menuitem", { name: "Disable" }).click();
+  await menu("second_mail").getByRole("menuitem", { name: /Turn off this step/ }).click();
   await expect(page.locator(".a7-note")).toHaveText("Turned off second_mail. Runs skip it and go on to the next step.");
   await expect(node("second_mail").locator(".node")).toHaveClass(/node-off/);
   await expect(node("second_mail")).toContainText("Turned off");
@@ -51,7 +51,7 @@ test("disable a step: greyed node, kept on save, skipped in a test run, then ena
 
   // Saved and reloaded, the step is still off.
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Save" }).click();
+  await page.getByRole("menuitem", { name: /Save now/ }).click();
   await expect(page.locator(".a7-chip")).toHaveText("Draft");
   await page.reload();
   await page.getByRole("button", { name: "Diagram", exact: true }).click();
@@ -59,6 +59,7 @@ test("disable a step: greyed node, kept on save, skipped in a test run, then ena
 
   // The mocked test skips it and sends the step after it.
   await page.getByRole("button", { name: "Test run", exact: true }).click();
+  await page.getByRole("button", { name: "Start test run" }).click();
   const steps = page.locator(".a7-test .steps > li");
   await expect(steps).toHaveCount(4, { timeout: 30_000 });
   await expect(steps.nth(2)).toContainText("skipped second_mail");
@@ -66,8 +67,8 @@ test("disable a step: greyed node, kept on save, skipped in a test run, then ena
   await expect(steps.nth(3)).toContainText("succeeded third_mail");
   await expect(node("second_mail")).toContainText("Skipped");
 
-  // Enable turns it back on.
+  // Turn on puts it back in the run.
   await node("second_mail").click({ button: "right" });
-  await menu("second_mail").getByRole("menuitem", { name: "Enable" }).click();
+  await menu("second_mail").getByRole("menuitem", { name: /Turn on this step/ }).click();
   await expect(node("second_mail").locator(".node")).not.toHaveClass(/node-off/);
 });

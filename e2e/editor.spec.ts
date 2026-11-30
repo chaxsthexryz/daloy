@@ -23,19 +23,16 @@ test("edit trigger, steps and branches, then test, save and publish", async ({ p
   await page.getByRole("button", { name: "List", exact: true }).click();
   await page.getByRole("button", { name: "Trigger: You run it" }).click();
   await page.getByLabel("Starts when").selectOption("form");
-  await expect(page.getByRole("group", { name: "Form fields" })).toBeVisible();
+  await expect(page.getByText("Questions on the form")).toBeVisible();
 
   // An approval with a step on two of its branches, added from the list's "+ Add a step at the end" and the step's own panel.
   await addStep(page, "approval");
   await expect(page.getByRole("heading", { name: "Approval", exact: true })).toBeVisible();
-  await expect(page.locator(".a7-step-id")).toHaveText("approval_1");
+  await expect(page.locator("section.a7-inspector")).toHaveAttribute("data-step-id", "approval_1");
   await addStep(page, "email", { after: "approval_1", branch: "rejected" });
   await page.getByRole("button", { name: /Approval.*approval_1/ }).click();
   await addStep(page, "sheets", { after: "approval_1", branch: "approved" });
 
-  // The sheet needs Google Sheets, which this new workspace has not connected.
-  await expect(page.getByText("0 of 1 apps connected")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Connect Google Sheet" })).toHaveAttribute("href", "#/apps");
   await expect(page.getByRole("button", { name: /Add a row.*sheets_1.*Approval on approved/ })).toBeVisible();
 
   await page.getByRole("button", { name: /Approval.*approval_1/ }).click();
@@ -43,42 +40,45 @@ test("edit trigger, steps and branches, then test, save and publish", async ({ p
   await expect(next).toContainText("approvedsheets_1");
   await expect(next).toContainText("rejectedemail_1");
 
-  // With no text field chosen yet, a reference to earlier data copies to the clipboard (E3).
+  // Insert data popover inserts a trigger chip into a field.
   await page.getByRole("button", { name: /Send email.*email_1/ }).click();
-  await page.getByRole("button", { name: "Insert {{trigger.email}}" }).click();
-  await expect(page.locator(".a7-copied")).toHaveText("Copied {{trigger.email}}");
+  const subjectWrap = page.locator(".a7-template-wrap").filter({ hasText: "Subject" }).first();
+  await subjectWrap.getByRole("button", { name: "+ Insert data" }).click();
+  const insertDialog = page.getByRole("dialog", { name: "Insert data" });
+  await expect(insertDialog).toBeVisible();
+  await insertDialog.getByRole("button").filter({ hasText: /Email/ }).first().click();
+  await expect(subjectWrap.locator('[data-token="{{trigger.email}}"]')).toBeVisible();
 
-  // The diagram draws every step; the zoom bar changes the zoom.
+  // The diagram draws every calm step card; the zoom bar changes the zoom.
   await page.getByRole("button", { name: "Diagram", exact: true }).click();
   await expect(page.locator(".react-flow__node")).toHaveCount(4);
   await expect(page.locator(".a7-needs-app")).toContainText("Connect Google Sheets");
-  // Each node says the app, the action and where it acts (roadmap R2a).
   const sheetNode = page.locator(".a7-node", { hasText: "Add a row" });
   await expect(sheetNode).toContainText("Google Sheets");
-  await expect(sheetNode).toContainText("Sheet: chosen in Apps");
   await expect(sheetNode.getByRole("img", { name: "Google Sheets" })).toBeHidden();
-  await expect(page.locator(".a7-node", { hasText: "Send email" })).toContainText("To: Email from the form");
-  await captureReview(page, "05", "Workflow steps", "The canvas shows the app, action and destination for each step.");
+  await expect(page.locator(".a7-node", { hasText: "Send email" })).toContainText("Gmail");
+  await captureReview(page, "05", "Workflow steps", "The canvas shows the app and action for each step.");
   const level = page.locator(".a7-zoom-level");
   const before = await level.textContent();
   await page.getByRole("button", { name: "Zoom Out" }).click();
   await expect(level).not.toHaveText(before!);
 
-  // The panel's Test run runs the draft with mocked calls.
+  // Test run opens the right drawer and runs the draft with mocked calls.
   await page.getByRole("button", { name: "Test run", exact: true }).click();
+  await page.getByRole("button", { name: "Start test run" }).click();
   await expect(page.locator(".run > p").first()).toHaveText(/test run, mocked calls/, { timeout: 30_000 });
   await expect(page.locator(".run")).toContainText("approval_1 → approved");
+  await page.locator(".a7-panel").getByRole("button", { name: "Close", exact: true }).click();
 
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Save" }).click();
+  await page.getByRole("menuitem", { name: /Save now/ }).click();
   await expect(page.getByRole("status").first()).toHaveText(/Saved as version \d+\./);
 
   // Publishing needs every app connected, so drop the sheet first.
   await page.getByRole("button", { name: "List", exact: true }).click();
   await page.getByRole("button", { name: /Add a row.*sheets_1/ }).click();
   await page.getByRole("button", { name: "Step actions" }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  await expect(page.getByText("0 of 1 apps connected")).toBeHidden();
+  await page.getByRole("menuitem", { name: /Delete step/ }).click();
   await page.getByRole("button", { name: "Publish" }).click();
   await page.getByRole("button", { name: "Turn on", exact: true }).click();
   await expect(page.getByRole("status").first()).toHaveText(/Version \d+ is live\./);
@@ -158,52 +158,48 @@ test("the plus on each branch of a condition and an approval adds the step on th
   }
 });
 
-test("the panel: actions stay pinned in the header, AI box with nothing selected, close, Escape, and folding kept per viewer", async ({ page }) => {
+test("the panel: actions stay pinned in the header, calm canvas by default, Ask kymavo drawer, close and Escape", async ({ page }) => {
   await branchedFlow(page);
   const panel = page.locator(".a7-panel");
   const headActions = page.locator(".a7-head").getByRole("group", { name: "Automation actions" });
   const node = (id: string) => page.locator(`.react-flow__node[data-id="${id}"]`);
   await expect(headActions.getByRole("button")).toHaveText(["", "Test run", "Publish"]);
   await expect(headActions.getByRole("button", { name: "More actions" })).toBeVisible();
-  await expect(panel.getByRole("group", { name: "Automation actions" })).toHaveCount(0);
-  await expect(panel.getByRole("region", { name: "Ask the AI" })).toBeVisible();
-  await expect(panel.locator("summary", { hasText: "Test settings" })).toBeVisible();
+  await expect(panel).toHaveCount(0);
   await expect(page.locator("#add-step-type")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add a step at the end" })).toHaveCount(0);
 
-  // A selected step shows its dots; other steps keep theirs hidden.
+  // Ask kymavo pill opens the right chat drawer and Close dismisses it.
+  await page.getByRole("button", { name: "Ask kymavo" }).click();
+  await expect(panel.getByRole("heading", { name: "Ask kymavo" })).toBeVisible();
+  await panel.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(panel).toHaveCount(0);
+
+  // A selected step opens the side drawer and shows its handles; other steps keep theirs hidden.
   await node("ok_mail").click();
   await expect(panel.getByRole("heading", { name: "Send email" })).toBeVisible();
-  await expect(panel.locator(".a7-step-id")).toHaveText("ok_mail");
+  await expect(panel.locator("section.a7-inspector")).toHaveAttribute("data-step-id", "ok_mail");
   await expect(node("ok_mail").locator(".react-flow__handle").first()).toBeVisible();
   await expect(node("bad_mail").locator(".react-flow__handle").first()).toBeHidden();
   await expect(headActions).toBeVisible();
   await panel.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(panel.getByRole("region", { name: "Ask the AI" })).toBeVisible();
+  await expect(panel).toHaveCount(0);
   await node("ok_mail").click();
   await page.keyboard.press("Escape");
   await expect(panel.getByRole("heading", { name: "Send email" })).toHaveCount(0);
 
   // Double click opens the step and focuses its first field.
   await node("ok_mail").dblclick();
-  await expect(panel.locator(".a7-inspector :is(input, select, textarea)").first()).toBeFocused();
+  await expect(panel.locator(".a7-inspector :is(input, select, textarea, [data-variable-target])").first()).toBeFocused();
   await panel.getByRole("button", { name: "Close", exact: true }).click();
 
-  // Folded, the panel is a strip and the four actions stay pinned in the header. The choice survives a reload; selecting a step opens it.
-  await page.getByRole("button", { name: "Hide the side panel" }).click();
-  await expect(panel).toHaveCount(0);
+  // Header Test run button opens the right Test run drawer while keeping header actions pinned.
+  await headActions.getByRole("button", { name: "Test run" }).click();
+  await expect(panel.getByRole("heading", { name: "Test run" })).toBeVisible();
   await expect(headActions.getByRole("button", { name: "Publish" })).toBeVisible();
-  expect(Math.round((await page.locator(".a7-side").boundingBox())!.width)).toBe(44);
-  await page.reload();
-  await page.getByRole("button", { name: "Diagram", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Show the side panel" })).toHaveAttribute("aria-expanded", "false");
   await node("check").click();
   await expect(panel.getByRole("heading", { name: "Condition" })).toBeVisible();
-  await expect(panel.locator(".a7-step-id")).toHaveText("check");
-  await expect(headActions.getByRole("button", { name: "Publish" })).toBeVisible();
-  await page.getByRole("button", { name: "Hide the side panel" }).click();
-  await page.getByRole("button", { name: "Show the side panel" }).click();
-  await expect(panel).toBeVisible();
+  await expect(panel.locator("section.a7-inspector")).toHaveAttribute("data-step-id", "check");
 });
 
 test("drag from a connection dot: onto empty canvas adds a step there, onto a step connects or says why not", async ({ page }) => {
@@ -257,10 +253,10 @@ test("right-click menus: duplicate, copy and paste, connect to and test this ste
     "Test this step",
     "Add a step after this one",
     "DuplicateCtrl+D",
-    "CopyCtrl+C",
+    "Copy stepCtrl+C",
     "Connect to",
-    "Disable",
-    "DeleteDel",
+    "Turn off this stepRuns skip it until you turn it on",
+    "Delete stepDel",
   ]);
   await page.keyboard.press("Escape");
 
@@ -274,7 +270,7 @@ test("right-click menus: duplicate, copy and paste, connect to and test this ste
   await expect(node("late_mail_copy")).toBeVisible();
 
   // Copy, then paste from the canvas menu: the pasted step goes after the selected one.
-  await pick("no_mail", "Copy");
+  await pick("no_mail", "Copy step");
   await expect(note).toHaveText("Copied no_mail. Paste with Ctrl+V.");
   const pane = (await page.locator(".a7-flow").boundingBox())!;
   await page.mouse.click(pane.x + pane.width - 40, pane.y + 60, { button: "right" });

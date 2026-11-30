@@ -84,7 +84,7 @@ test("summary card zero states stay green in Light, Dark and Taglish, and Dark m
   expect(knColors.opacity).toBe("1");
   expect(await contrastRatio(page, knColors.fg, knColors.bg)).toBeGreaterThanOrEqual(4.5);
 
-  // Dark mode Editor connection progress track meets >= 3:1 contrast.
+  // Dark mode Editor node app-warning and disabled-button contrast remain legible in Dark mode.
   const appFlow = await (await page.request.post("/workflows", { data: { name: "Needs PayMongo", slug: `pm-${Date.now()}` } })).json();
   const pmDef = {
     trigger: { type: "manual", config: {} },
@@ -93,16 +93,16 @@ test("summary card zero states stay green in Light, Dark and Taglish, and Dark m
   };
   await page.request.post(`/workflows/${appFlow.id}/versions`, { data: { definition: pmDef, publish: false } });
   await page.goto(`/#/w/${appFlow.id}`);
-  const trackSegment = page.locator(".a7-setup-bars span").first();
-  await expect(trackSegment).toBeVisible();
-  const barColors = await page.locator(".a7-setup").evaluate((banner) => {
-    const seg = banner.querySelector(".a7-setup-bars span")!;
+  const warnLabel = page.locator(".a7-node-note.a7-warn").first();
+  await expect(warnLabel).toBeVisible();
+  const warnColors = await page.locator(".a7-card-node.a7-needs-app").first().evaluate((card) => {
+    const note = card.querySelector(".a7-node-note.a7-warn")!;
     return {
-      fg: getComputedStyle(seg).backgroundColor,
-      bg: getComputedStyle(banner).backgroundColor,
+      fg: getComputedStyle(note).color,
+      bg: getComputedStyle(card).backgroundColor,
     };
   });
-  expect(await contrastRatio(page, barColors.fg, barColors.bg)).toBeGreaterThanOrEqual(3);
+  expect(await contrastRatio(page, warnColors.fg, warnColors.bg)).toBeGreaterThanOrEqual(4.5);
 
   // Switch to Taglish and verify "0 maayos lahat" stays green and sidebar labels are localized.
   await page.goto("/#/settings");
@@ -232,7 +232,7 @@ test("overlays, landmarks and editor 50% Fit zoom keep content visible and unobs
   expect(triggerBox.y + triggerBox.height).toBeLessThanOrEqual(flowBox.y + flowBox.height + 2);
 
   const clippedKickers = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>(".a7-node-kicker")]
+    [...document.querySelectorAll<HTMLElement>(".a7-card-kicker")]
       .filter((el) => el.scrollWidth > el.clientWidth + 2)
       .map((el) => el.textContent),
   );
@@ -302,7 +302,7 @@ test("390x844 mobile has zero overflow, clear drawer links, consistent Menu typo
   expect(overflowEditor).toBe(false);
 
   // Booking List card button must not overlap the Move Up button.
-  const bookCardBtn = page.locator(".a7-list > li").nth(2).locator("> button").first();
+  const bookCardBtn = page.locator(".e5-list > li").nth(2).locator("> button").first();
   const bookUpBtn = page.getByRole("button", { name: "Move book up" });
   await expect(bookCardBtn).toBeVisible();
   const [cardBox, upBox] = [(await bookCardBtn.boundingBox())!, (await bookUpBtn.boundingBox())!];

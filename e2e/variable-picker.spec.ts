@@ -28,8 +28,8 @@ test("click a variable to insert it at the cursor, upstream only, with a preview
   expect(saved.ok(), await saved.text()).toBe(true);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/#/w/${wf.id}`);
-  const explain = page.getByRole("dialog", { name: "Explain this flow" });
-  if (await explain.isVisible()) await explain.getByRole("button", { name: "Got it" }).click();
+  const explain = page.locator(".e5-drawer").filter({ hasText: "Explain this flow" });
+  if (await explain.isVisible().catch(() => false)) await explain.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Diagram", exact: true }).click();
   await page.locator('.react-flow__node[data-id="mail"]').click();
 
@@ -41,21 +41,21 @@ test("click a variable to insert it at the cursor, upstream only, with a preview
   await expect(picker.getByRole("group", { name: "From mail" })).toHaveCount(0);
   await expect(picker).toContainText("{{secrets.name}}");
 
-  // At the cursor: between "Hello " and "!".
-  const subject = page.getByLabel("Subject");
+  // At the cursor in TemplateField: between "Hello " and "!".
+  const subject = page.locator('.a7-template-input[data-field-label="Subject"]');
   await subject.click();
   await page.keyboard.press("End");
   await page.keyboard.press("ArrowLeft");
   await picker.getByRole("button", { name: "Insert {{steps.read.output.amount}}" }).click();
-  await expect(subject).toHaveValue("Hello {{steps.read.output.amount}}!");
+  await expect(subject).toHaveAttribute("data-value", "Hello {{steps.read.output.amount}}!");
   await expect(picker.getByRole("status")).toContainText("Inserted {{steps.read.output.amount}} into Subject");
 
-  // Keyboard: the last field stays the target, so focusing a chip and pressing Enter inserts there.
-  const text = page.getByLabel("Message");
-  await text.click();
-  await picker.getByRole("button", { name: "Insert {{trigger.email}}" }).focus();
-  await page.keyboard.press("Enter");
-  await expect(text).toHaveValue(/\{\{trigger\.email\}\}/);
+  // + Insert data popover on Message inserts a chip as well.
+  const messageWrap = page.locator(".a7-template-wrap").filter({ hasText: "Message" }).first();
+  await messageWrap.getByRole("button", { name: "+ Insert data" }).click();
+  const pop = page.getByRole("dialog", { name: "Insert data" });
+  await pop.getByRole("button").filter({ hasText: /Email/ }).first().click();
+  await expect(messageWrap.locator(".a7-template-input")).toHaveAttribute("data-value", /\{\{trigger\.email\}\}/);
 
   // The last test's sample output shows next to each earlier step's fields.
   await page.getByRole("button", { name: "Test this step", exact: true }).click();
@@ -66,7 +66,7 @@ test("click a variable to insert it at the cursor, upstream only, with a preview
   await page.reload();
   await page.getByRole("button", { name: /Send email.*mail/ }).click();
   const sheet = page.getByRole("dialog", { name: "Edit step" });
-  await sheet.getByLabel("Subject").click();
+  await sheet.locator('.a7-template-input[data-field-label="Subject"]').click();
   await sheet.getByRole("button", { name: "Insert {{trigger.note}}" }).click();
-  await expect(sheet.getByLabel("Subject")).toHaveValue(/\{\{trigger\.note\}\}/);
+  await expect(sheet.locator('.a7-template-input[data-field-label="Subject"]')).toHaveAttribute("data-value", /\{\{trigger\.note\}\}/);
 });

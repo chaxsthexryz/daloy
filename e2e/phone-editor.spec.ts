@@ -30,7 +30,7 @@ const versionOf = async (page: Page, id: string) => {
   const w = await (await page.request.get(`/workflows/${id}`)).json();
   return { latest: w.latest?.version, live: w.live };
 };
-const ids = (page: Page) => page.locator(".a7-list-id").allTextContents();
+const ids = (page: Page) => page.locator(".e5-list .e5-sr-only").allTextContents().then((list) => list.map((s) => s.replace(/[()\s]/g, "")));
 
 test("on a 390 px phone: add, move, edit and undo steps with 44 px targets, and nothing publishes by itself", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -50,7 +50,7 @@ test("on a 390 px phone: add, move, edit and undo steps with 44 px targets, and 
 
   // Every control a seller taps is at least 44 px high and wide.
   const small = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>(".a7-move button, .a7-undo button, .a7-view button, .a7-list > li > button:first-child, .a7-add, .a7-actions button")]
+    [...document.querySelectorAll<HTMLElement>(".e5-list-move button, .a7-undo button, .a7-view button, .e5-list > li > button:first-child, .e5-list-add-btn, .a7-actions button")]
       .map((el) => ({ name: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName, box: el.getBoundingClientRect() }))
       .filter(({ box }) => box.height < 43.5 || box.width < 43.5)
       .map(({ name, box }) => `${name} ${Math.round(box.width)}x${Math.round(box.height)}`),

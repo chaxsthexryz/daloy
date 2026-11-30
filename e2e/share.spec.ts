@@ -56,7 +56,7 @@ test("a signed webhook shares its URL, the signing rule and a curl call that sig
   await expect(curl).toHaveValue(/X-Daloy-Signature: sha256=\$SIG/);
   // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
   await expect(curl).toHaveValue(new RegExp(`/hooks/${path}`));
-  await expect(sheet.getByText("AI assistants (MCP)")).toHaveCount(0);
+  await expect(sheet.getByText("AI apps")).toHaveCount(0);
   await sheet.getByRole("button", { name: "Done" }).click();
 
   const manual = await (await page.request.post("/workflows", { data: { name: "By hand", slug: `hand-${Date.now()}` } })).json();

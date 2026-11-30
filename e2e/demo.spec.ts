@@ -29,12 +29,12 @@ test("sign in to the seeded demo and browse its workflows and runs", async ({ pa
   await page.getByRole("navigation", { name: "This automation" }).getByRole("link", { name: "Activity" }).click();
   await expect(async () => {
     await page.reload();
-    await expect(page.getByRole("table").getByText("Done")).toHaveCount(2, { timeout: 1000 });
+    await expect(page.locator(".act-run-card").getByText("Done")).toHaveCount(2, { timeout: 1000 });
   }).toPass({ timeout: 60_000 });
   await shot(page, "run-history");
 
-  await page.getByRole("table").getByRole("link").first().click();
-  await expect(page.getByRole("heading", { name: "Run timeline" })).toBeVisible();
+  await page.locator(".act-run-card").first().click();
+  await expect(page.getByRole("heading", { level: 2 })).toBeVisible();
   await page.getByText("Details for a technician").click();
   await shot(page, "run");
 });

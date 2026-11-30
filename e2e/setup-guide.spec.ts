@@ -17,41 +17,38 @@ test("try a sample, see it go out of date, then turn on from the summary", async
 
   await page.getByRole("button", { name: "List", exact: true }).click();
   await addStep(page, "approval");
-  // Sample test lives directly in the panel's overview, with no step selected (U2).
-  const close = page.locator(".a7-panel").getByRole("button", { name: "Close", exact: true });
-  await close.click();
+  await page.getByRole("button", { name: "Test run", exact: true }).click();
 
-  const sample = page.getByRole("region", { name: "Try a sample" });
-  await expect(sample).toContainText("No sample test yet.");
+  const sample = page.locator(".a7-panel");
+  await expect(sample).toContainText("Your draft");
   await expect(sample).toContainText("Every step has what it needs.");
 
-  await sample.getByRole("button", { name: "Try a sample" }).click();
+  await sample.getByRole("button", { name: "Start test run" }).click();
   await expect(sample).toContainText("The last sample test passed.", { timeout: 30_000 });
   await expect(sample.locator(".badge").first()).toBeVisible();
 
   // Adding a step changes the draft, so the old result is out of date.
   await page.getByRole("button", { name: /Approval.*approval_1/ }).click();
   await addStep(page, "email", { after: "approval_1", branch: "approved" });
-  await close.click();
+  await page.getByRole("button", { name: "Test run", exact: true }).click();
   await expect(sample).toContainText("Out of date");
 
   // The failing example removes the email's recipient from a copy; the real draft keeps passing its checks.
-  await sample.getByRole("button", { name: "Show a failing example" }).click();
+  await sample.getByRole("button", { name: "Show a failing example instead" }).click();
   await expect(sample).toContainText("Gmail, Send email has no recipient.");
   await expect(sample).toContainText("Every step has what it needs.");
 
-  // Explain this flow reads from the draft.
+  // Explain this flow opens the right drawer and reads from the draft.
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Explain this flow" }).click();
-  const explain = page.getByRole("dialog", { name: "Explain this flow" });
-  await expect(explain).toContainText("Starts when");
+  await page.getByRole("menuitem", { name: /Explain this flow/ }).click();
+  const explain = page.locator(".e5-drawer").filter({ hasText: "Explain this flow" });
+  await expect(explain).toContainText("You run it");
   await expect(explain).toContainText("Send email");
-  await explain.getByRole("button", { name: "Got it" }).click();
+  await explain.getByRole("button", { name: "Close", exact: true }).click();
 
-  // Turn on shows the apps, recipients and sample test, and waits for the owner.
+  // Turn on shows the apps, what changes and sample test status, and waits for the owner.
   await page.getByRole("button", { name: "Publish" }).click();
   const turnOn = page.getByRole("dialog", { name: "Turn on this automation" });
-  await expect(turnOn).toContainText("Who gets what");
   await expect(turnOn).toContainText("Out of date");
   await turnOn.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator(".a7-chip")).toHaveText("Draft");
@@ -71,19 +68,23 @@ test("Booking with a GCash or QR Ph deposit omits PayMongo, adds a resource inli
   await expect(page).toHaveURL(/#\/a\/[^/]+$/);
   await page.getByRole("link", { name: "Edit steps" }).click();
   await expect(page).toHaveURL(/#\/w\/[^/]+$/);
-  await page.getByRole("dialog", { name: "Explain this flow" }).getByRole("button", { name: "Got it" }).click();
+  const explain = page.locator(".e5-drawer").filter({ hasText: "Explain this flow" });
+  if (await explain.isVisible().catch(() => false)) {
+    await explain.getByRole("button", { name: "Close", exact: true }).click();
+  }
+  await page.getByRole("button", { name: "Test run", exact: true }).click();
 
   await expect(page.getByText(/Left: connect PayMongo/)).toHaveCount(0);
-  const sample = page.getByRole("region", { name: "Try a sample" });
+  const sample = page.locator(".a7-panel");
   await expect(sample).toContainText("Add at least one room or resource");
   await expect(sample).not.toContainText("Every step has what it needs.");
-  await expect(sample.getByRole("button", { name: "Try a sample" })).toBeDisabled();
+  await expect(sample.getByRole("button", { name: "Start test run" })).toBeDisabled();
 
-  // Create a room inline and verify Try a sample clears.
+  // Create a room inline and verify Start test run becomes enabled.
   await sample.getByLabel("Add a room or resource").fill("Deluxe Room");
   await sample.getByRole("button", { name: "Add", exact: true }).click();
   await expect(sample).toContainText("Every step has what it needs.", { timeout: 15_000 });
-  await sample.getByRole("button", { name: "Try a sample" }).click();
+  await sample.getByRole("button", { name: "Start test run" }).click();
   await expect(sample).toContainText("The last sample test passed.", { timeout: 30_000 });
 
   // Simulate Preview plan (0 SMS) via server readiness + GET /usage and verify Publish > Turn on blocks with a clear reason.
@@ -99,6 +100,7 @@ test("Booking with a GCash or QR Ph deposit omits PayMongo, adds a resource inli
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...json, ready: false, blockers: [...json.blockers, blocker] }) });
   });
   await page.reload();
+  await page.getByRole("button", { name: "Test run", exact: true }).click();
   await expect(sample).toContainText("SMS sending is not included on the Preview plan");
   await page.getByRole("button", { name: "Publish" }).click();
   const turnOn = page.getByRole("dialog", { name: "Turn on this automation" });

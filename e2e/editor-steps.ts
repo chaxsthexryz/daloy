@@ -13,10 +13,17 @@ export async function addStep(page: Page, type: string, { after, branch }: { aft
   await expect(menu).toHaveCount(0);
 }
 
-/** U2: the sample data, test calls and Run live version sit in "Test settings", shown when no step is selected. */
+/** Opens the right-hand Test run drawer via the header button (or More sheet on a phone). */
 export async function openTestSettings(page: Page) {
-  const close = page.locator(".a7-panel").getByRole("button", { name: "Close", exact: true });
-  if (await close.isVisible()) await close.click();
-  const details = page.locator("details.a7-test-settings");
-  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
+  const heading = page.locator(".e5-drawer").getByRole("heading", { name: "Test run" });
+  if (!(await heading.isVisible().catch(() => false))) {
+    const direct = page.getByRole("button", { name: "Test run", exact: true });
+    if (await direct.isVisible().catch(() => false)) {
+      await direct.click();
+    } else {
+      await page.getByRole("button", { name: "More actions", exact: true }).click();
+      await page.getByRole("dialog", { name: "More" }).getByRole("button", { name: "Test run", exact: true }).click();
+    }
+    await expect(heading).toBeVisible();
+  }
 }

@@ -18,10 +18,10 @@ test("add a browser step, edit its actions and see a mocked test run's would-do 
 
   await page.getByRole("button", { name: "List", exact: true }).click();
   await addStep(page, "browser");
-  await expect(page.locator(".a7-step-id")).toHaveText("browser_1");
+  await expect(page.locator("section.a7-inspector")).toHaveAttribute("data-step-id", "browser_1");
   await expect(page.getByRole("heading", { name: "Use a web page", exact: true })).toBeVisible();
 
-  await page.getByLabel("URL", { exact: true }).fill("https://supplier.example.com/item/42");
+  await page.locator('.a7-template-input[data-field-label="URL"]').fill("https://supplier.example.com/item/42");
   // The new step reads the h1 into "heading"; point it at the price instead.
   await page.getByLabel("Action 1 Selector").fill(".price");
   await page.getByLabel("Action 1 Name").fill("price");
@@ -32,6 +32,7 @@ test("add a browser step, edit its actions and see a mocked test run's would-do 
   await page.getByLabel("Action 3", { exact: true }).selectOption("screenshot");
 
   await page.getByRole("button", { name: "Test run", exact: true }).click();
+  await page.getByRole("button", { name: "Start test run" }).click();
   await expect(page.locator(".run > p").first()).toHaveText(/test run, mocked calls/, { timeout: 30_000 });
   const output = page.getByLabel("Output of browser_1");
   await expect(output).toContainText("Would open https://supplier.example.com/item/42");
@@ -40,6 +41,6 @@ test("add a browser step, edit its actions and see a mocked test run's would-do 
   await expect(output).toContainText("Would take a screenshot");
 
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "Save" }).click();
+  await page.getByRole("menuitem", { name: /Save now/ }).click();
   await expect(page.getByRole("status").first()).toHaveText(/Saved as version \d+\./);
 });
