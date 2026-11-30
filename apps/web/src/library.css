@@ -23,21 +23,39 @@
 .lib.gp label.ops-select select:focus-visible { outline: none; }
 .lib .ops-button { box-shadow: none; }
 
-.lib-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.lib-chip {
-  min-height: 32px;
-  padding: 5px 12px;
+.lib-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
   border: 1px solid var(--border-soft, #e6e8ee);
-  border-radius: 999px;
-  background: var(--surface, #ffffff);
-  color: var(--text, #0f131a);
+  border-radius: 10px;
+  background: var(--bg, #f6f7f9);
+  width: fit-content;
+  max-width: 100%;
+}
+.lib-chip {
+  min-height: 28px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted, #5b6372);
   font: 500 var(--text-xs, 13px)/18px inherit;
   cursor: pointer;
   box-shadow: none;
+  white-space: nowrap;
   transition: background-color 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
 }
-.lib-chip:hover { background: var(--bg, #fafafa); border-color: var(--border, #d1d5df); }
-.lib-chip[aria-pressed="true"] { background: var(--accent-tint, #eef4ff); border-color: var(--accent, #0b66ff); color: var(--accent, #0b66ff); font-weight: 600; }
+.lib-chip:hover { background: transparent; border-color: transparent; color: var(--text, #0f131a); }
+.lib-chip[aria-pressed="true"] {
+  background: var(--surface, #ffffff);
+  border-color: var(--border-soft, #e6e8ee);
+  color: var(--text, #0f131a);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(15 19 26 / 0.06);
+}
 
 .lib-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .lib-card {
@@ -204,8 +222,8 @@
   .lib-main { padding: 14px 16px 32px; gap: 14px; }
   .lib-controls-box { padding: 14px; }
   .lib-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .lib-chip { min-height: 38px; flex: none; }
-  .lib-chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: 0; padding: 2px; scrollbar-width: none; }
+  .lib-chips { display: flex; width: 100%; flex-wrap: nowrap; overflow-x: auto; margin-inline: 0; padding: 3px; scrollbar-width: none; }
+  .lib-chip { min-height: var(--target, 44px); flex: none; }
   .lib.gp .lib-filters .ops-select { min-height: 40px; height: 40px; display: inline-flex; align-items: center; }
   .lib.gp .lib-filters .ops-select select { min-height: 0; height: auto; padding-block: 4px; line-height: 1.35; }
   /* In the sheet the preview has no box of its own, and the diagram sits above the words. */

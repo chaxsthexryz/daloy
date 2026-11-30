@@ -2,6 +2,9 @@
 .page.creation-chat {
   --canvas: var(--bg, #fafafa);
   --border-field: var(--border, #d1d5df);
+  max-width: none;
+  width: 100%;
+  margin: 0;
   background: var(--canvas);
   color: var(--text);
   font-family: var(--font-sans);
@@ -15,9 +18,24 @@
 }
 
 .page.creation-chat > .ops-head {
-  padding: 18px 24px;
+  min-height: 76px;
+  padding: 16px 24px;
+  align-items: center;
   background: var(--o-bg, var(--surface));
   border-bottom: 1px solid var(--o-line, var(--border-soft));
+}
+.page.creation-chat > .ops-head .ops-title {
+  gap: 2px;
+}
+.page.creation-chat > .ops-head .ops-title h1 {
+  font-size: clamp(21px, 2vw, 24px);
+  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.page.creation-chat > .ops-head .ops-lede {
+  font-size: 13px;
+  line-height: 18px;
 }
 .page.creation-chat .ops-actions {
   display: flex;
@@ -659,6 +677,7 @@
   .builder-split { grid-template-columns: minmax(0,1fr); padding: 14px 16px; gap: 14px; }
 }
 @media (max-width:799px) {
+  .page.creation-chat > .ops-head { min-height: 0; padding: 14px 16px; flex-wrap: wrap; }
   .builder-split { padding: 14px; }
   .ai-topbar { padding: 14px 16px; }
   .ai-stage { padding: 20px 16px 40px; }

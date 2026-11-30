@@ -165,6 +165,11 @@ test("desktop rail stays fixed at 228 px, supports keyboard navigation and Quick
   await page.keyboard.press("Tab");
   await expect(rail.getByRole("button", { name: "Show Automations pages" })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(rail.getByRole("link", { name: "Inbox", exact: true })).toBeFocused();
+  await rail.getByRole("link", { name: "Bookings", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(rail.getByRole("button", { name: "Show Bookings pages" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(apps).toBeFocused();
   await expect(rail).toHaveCSS("width", "228px");
   await expect(rail.locator(".rail-hover-pill")).toHaveCSS("transition-duration", "0s");

@@ -170,7 +170,7 @@ describe("sidebar tree state and blocks shell", () => {
     const navMatch = html.match(/<nav[^>]*id="main-menu"[^>]*>([\s\S]*?)<\/nav>/);
     expect(navMatch).toBeTruthy();
     const primaryMatches = [...navMatch![1]!.matchAll(/class="rail-link(?: [^"]*)?"[^>]*href="([^"]*)"/g)].map((m) => m[1]);
-    expect(primaryMatches).toEqual(["#/", "#/inbox", "#/bookings", "#/automations", "#/apps", "#/business", "#/settings", "#/feedback"]);
+    expect(primaryMatches).toEqual(["#/", "#/automations", "#/inbox", "#/bookings", "#/apps", "#/business", "#/settings", "#/feedback"]);
 
     // Business group is open with Team sub-link marked data-active="true", never aria-current="page".
     expect(html).toContain('data-group="business" data-open="true"');

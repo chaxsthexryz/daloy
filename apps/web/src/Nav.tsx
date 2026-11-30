@@ -432,17 +432,17 @@ export function Shell({ user, hash, onSignOut, children }: { user: User; hash: s
           />
           <span className="rail-group-label">{t("Work")}</span>
           {link("#/", "Home", "home")}
-          {canWatchRuns && link("#/inbox", "Inbox", "inbox", "Inbox", inboxCount)}
-          {canWatchRuns && link("#/bookings", "Bookings", "bookings", "Bookings", undefined, owner)}
-          {owner && renderGroup("bookings", "Bookings", [
-            { href: "#/bookings", text: "Calendar" },
-            { href: "#/bookings?tab=rooms", text: "Rooms and slots" },
-          ])}
           {owner && link("#/automations", "Automations", "automations", "Automations", undefined, true)}
           {owner && renderGroup("automations", "Automations", [
             { href: "#/automations", text: "All automations" },
             { href: "#/ai", text: "Build with AI", ariaLabel: t("Create: Build with AI") },
             { href: "#/new", text: "Templates", ariaLabel: t("Create: Templates") },
+          ])}
+          {canWatchRuns && link("#/inbox", "Inbox", "inbox", "Inbox", inboxCount)}
+          {canWatchRuns && link("#/bookings", "Bookings", "bookings", "Bookings", undefined, owner)}
+          {owner && renderGroup("bookings", "Bookings", [
+            { href: "#/bookings", text: "Calendar" },
+            { href: "#/bookings?tab=rooms", text: "Rooms and slots" },
           ])}
           <span className="rail-group-label">{t("Workspace")}</span>
           {owner && link("#/apps", "Apps", "apps")}
@@ -500,8 +500,8 @@ export function Shell({ user, hash, onSignOut, children }: { user: User; hash: s
       </aside>
       <nav className="bottom-bar" aria-label={t("Quick")}>
         {link("#/", "Home")}
-        {canWatchRuns && link("#/inbox", "Inbox")}
         {owner ? link("#/automations", "Automations") : canWatchRuns && link("#/bookings", "Bookings")}
+        {canWatchRuns && link("#/inbox", "Inbox")}
         {canWatchRuns && <NotificationBell live={live} />}
         <button ref={menuButton} type="button" className="quiet menu-button" aria-expanded={open && !closing} aria-controls="main-menu"
           onClick={() => { if (open && !closing) closePhone(); else { setClosing(false); setOpen(true); } }}>

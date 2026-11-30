@@ -661,16 +661,24 @@ export function TurnOnStepPanel({
       {extraContent}
 
       {readiness && !readiness.ready && (
-        <div className="message error" role="alert">
-          <p>{t("Fix these before turning on:")}</p>
-          <ul>
+        <section className="dc-blockers" role="alert">
+          <div className="dc-blockers-head">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 8v4M12 16h.01" />
+            </svg>
+            <span>{t("Fix these before turning on:")}</span>
+          </div>
+          <ul className="dc-blockers-list">
             {readiness.blockers.map((b) => (
-              <li key={b.id}>
-                {b.text} {b.fix && <a href={b.fix}>{t("Fix")}</a>}
+              <li key={b.id} className="dc-blocker-row">
+                <span className="dc-blocker-dot" aria-hidden="true" />
+                <span className="dc-blocker-text">{b.text}</span>
+                {b.fix && <a className="dc-blocker-fix" href={b.fix}>{t("Fix")}</a>}
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
 
       <p role="alert" className="gp-error" hidden={!error}>{error}</p>
