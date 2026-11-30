@@ -308,6 +308,6 @@ describe("branch-aware DAG layout (E2)", () => {
       edges: [{ from: "check", to: "wait", on: "true" }],
     };
     const pos = layout(d, { check: { height: 140 } });
-    expect(pos.wait!.y).toBeGreaterThanOrEqual(pos.check!.y + 140 + 54);
+    expect(pos.wait!.y).toBeGreaterThanOrEqual(pos.check!.y + 140 + 68);
   });
 });

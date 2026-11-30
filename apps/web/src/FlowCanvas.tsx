@@ -155,6 +155,7 @@ function EditorStepNode({ data }: NodeProps<Node<EditorNodeData, "step">>) {
       <span className="a7-card-body">
         <span className="a7-card-kicker">{entry.app ? entry.app[language] : t("kymavo")}</span>
         <span className="node-title">{entry.action[language]}</span>
+        {step.note && <span className="node-note">{step.note}</span>}
         <Status status={data.status} />
       </span>
       {data.aiBadge && (
@@ -213,15 +214,20 @@ function EditorEdge({ id, source, target, sourceX, sourceY, targetX, targetY, so
   const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 0 });
   const reduced = useReducedMotion();
   const state = data?.state;
-  // A branch's pill sits where the line turns (labelY); its plus goes on the line's last vertical run, halfway between the pill's
-  // lower edge (10px below its middle) and the next step, so it never covers a pill or another plus.
-  const plus = label ? { x: targetX, y: (labelY + 10 + targetY) / 2 } : { x: labelX, y: labelY };
+  // On vertical branches (same X), keep the pill high and the + low so they never touch.
+  const inline = Boolean(label && Math.abs(sourceX - targetX) < 4);
+  const pillY = inline ? sourceY + Math.min(20, Math.round((targetY - sourceY) * 0.28)) : labelY;
+  const plus = inline
+    ? { x: targetX, y: targetY - Math.min(18, Math.round((targetY - sourceY) * 0.26)) }
+    : label
+      ? { x: targetX, y: (labelY + 12 + targetY) / 2 }
+      : { x: labelX, y: labelY };
   return (
     <>
       <BaseEdge id={id} path={path} className={state ? `run-edge ${state}` : "a7-edge"} data-state={state} />
       {label && (
         <EdgeLabelRenderer>
-          <span className="a7-branch nodrag nopan" data-branch={data?.on} style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}>
+          <span className="a7-branch nodrag nopan" data-branch={data?.on} style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${pillY}px)` }}>
             {label}
           </span>
         </EdgeLabelRenderer>

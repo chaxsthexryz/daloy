@@ -86,6 +86,7 @@
 .a7-card-kicker { font-size: var(--text-xs, 13px); line-height: 17px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .a7-card-kicker.a7-when { color: var(--muted); }
 .a7-node.a7-card-node .node-title { font-size: 14px; font-weight: 600; line-height: 19px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.a7-node.a7-card-node .node-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--muted); font-size: var(--text-xs, 13px); font-style: italic; font-weight: 400; line-height: 17px; margin-top: 2px; }
 .a7-node.run-idle { border-style: dashed; border-color: var(--run-idle); }
 .a7-node.run-skipped { border-style: dashed; border-color: var(--run-idle); background: var(--sunken); }
 .a7-node.run-done { border-color: var(--a7-ok); background: var(--a7-ok-bg); }
@@ -244,7 +245,8 @@
 .a7-editor .a7-branch-add:is([data-branch="rejected"], [data-branch="false"], [data-branch="taken"], [data-branch="not_found"], [data-branch="failed"]) { border-color: var(--a7-bad); background: var(--a7-bad-bg); color: var(--a7-bad); }
 @media (max-width: 599.98px) {
   .a7-undo { flex: 1 1 100%; }
-  .a7-editor :is(.a7-undo button, .a7-add) { min-height: var(--target); }
+  .a7-editor :is(.a7-undo button, .a7-undo-pair .a7-icon-btn, .a7-view button, .a7-zoom button, .a7-add) { min-width: var(--target); min-height: var(--target); }
+  .a7-editor .a7-undo-pair .a7-icon-btn { width: var(--target); height: var(--target); }
 }
 @media (pointer: coarse) { .a7-editor .a7-insert { width: 44px; height: 44px; } }
 .a7-menu { display: flex; flex-direction: column; gap: 12px; min-height: 0; }

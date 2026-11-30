@@ -257,7 +257,7 @@ export function connectSteps(draft: Draft, from: string, on: string | undefined,
 export const NODE_W = 300;
 const COL = 344;
 const DEFAULT_H = 66;
-const ROW_GAP = 54;
+const ROW_GAP = 68;
 
 export type MeasuredSizes = Record<string, { width?: number; height?: number }>;
 
